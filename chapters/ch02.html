@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ch02 — Processes & Threads</title>
+  <meta name="description" content="Differentiate processes and threads, understand scheduling basics and the context-switch workflow with practical examples and exercises." />
+  <meta property="og:title" content="Ch02 — Processes & Threads" />
+  <meta property="og:description" content="Lifecycle of a process, scheduling (FCFS, RR), threads vs. processes, and what happens during a context switch." />
+  <base href="../">
+  <link rel="stylesheet" href="styles/theme.css" />
+  <script src="scripts/app.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <!-- Canonical Nav (verbatim structure) -->
+  <nav class="app-nav">
+    <div class="inner container">
+      <div class="brand">OS Beginner</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
+      <div class="menu">
+        <a href="index.html">Home</a>
+        <a href="chapters/ch02.html" aria-current="page">Chapters</a>
+        <a href="chapters/appendix.html">Appendix</a>
+        <a href="chapters/glossary.html">Glossary</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main" class="container">
+    <header class="page-hero fade-in">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 2</span>
+        <span class="muted">Core Runtime Model</span>
+      </div>
+      <h1>Processes & Threads</h1>
+      <p class="abstract">
+        Programs become useful when they run. A <abbr title="Process: an executing program with its own virtual address space and resources">process</abbr> is the operating system’s container for execution; a <abbr title="Thread: a schedulable unit of execution within a process that shares its address space">thread</abbr> is the unit the scheduler actually runs. This chapter builds working intuition for process lifecycle, basic <abbr title="CPU Scheduling: deciding which runnable thread/process executes next">scheduling</abbr>, and the nuts-and-bolts of a <abbr title="Context Switch: saving CPU state of one thread and restoring another">context switch</abbr>.
+      </p>
+    </header>
+
+    <section class="section card">
+      <h2 id="objectives">Learning Objectives</h2>
+      <ul>
+        <li>Define a process and a thread; explain what resources each owns or shares.</li>
+        <li>Describe the process lifecycle: <em>new → ready → running → blocked → terminated</em>.</li>
+        <li>Explain FCFS and Round-Robin scheduling at a high level.</li>
+        <li>Walk through a context switch and identify saved/restored state.</li>
+        <li>Apply concepts using common tools (e.g., <code>ps</code>, <code>top</code>) and a short multithreading exercise.</li>
+      </ul>
+    </section>
+
+    <figure>
+      <img src="../assets/process-thread-model.svg" alt="Diagram showing a process with shared address space, heap, and code; multiple threads each with its own registers and stack; scheduler selects a runnable thread" />
+      <figcaption>
+        A process provides the <em>address space</em> and resources; threads provide <em>concurrency</em> within that space. The scheduler picks among runnable threads.
+      </figcaption>
+    </figure>
+
+    <section class="section">
+      <h2 id="2-1">2.1 Processes and Their Attributes</h2>
+      <p>
+        <strong>Plain:</strong> A process is a running program with memory and bookkeeping so the OS can manage it. It carries an identity (<abbr title="Process Identifier">PID</abbr>), permissions (user/group), and handles to resources like open files.
+      </p>
+      <p>
+        <strong>Formal:</strong> A process is an execution context with a private <abbr title="Virtual Memory: per-process address space backed by physical memory and storage">virtual address space</abbr>, one or more threads, and descriptors to kernel-managed objects (files, sockets, pipes). Its attributes include PID, <abbr title="Program Counter (Instruction Pointer)">PC</abbr>, registers (per thread), page tables, scheduling priority, and accounting info (CPU time, memory usage).
+      </p>
+      <p class="callout warn">
+        <strong>Pitfall:</strong> Equating a program (an inert binary) with a process (a live instance). Launching the same program twice yields two processes with distinct address spaces and PIDs.
+      </p>
+      <p>
+        <strong>Example:</strong> On Linux, your terminal runs a shell process (e.g., <code>bash</code> or <code>zsh</code>). When you invoke <code>python</code>, the shell creates a <em>child process</em>; each has different PIDs and separate address spaces.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="2-2">2.2 Process Scheduling (FCFS, RR basics)</h2>
+      <p>
+        The scheduler decides which runnable entity executes next. On a uniprocessor, only one thread runs at a time; on multi-core, several run concurrently. Schedulers aim to balance <abbr title="Throughput: total work completed per unit time">throughput</abbr>, <abbr title="Latency: time to respond to an event">latency</abbr>, and <abbr title="Fairness: avoid starvation and share CPU among tasks">fairness</abbr>.
+      </p>
+      <h3 id="fcfs">First-Come, First-Served (FCFS)</h3>
+      <p>
+        FCFS is simple: run jobs in arrival order until completion or blocking. It maximizes simplicity but can suffer from the <em>convoy effect</em> where a long CPU-bound job delays shorter ones.
+      </p>
+      <h3 id="rr">Round-Robin (RR)</h3>
+      <p>
+        Round-Robin gives each runnable thread a fixed <abbr title="Time Slice/Quantum: the maximum time a thread can run before preemption">quantum</abbr>. If a thread still runs when its quantum expires, the kernel <abbr title="Preemption: forcibly stopping a running thread so others can run">preempts</abbr> it and places it back in the ready queue. RR improves interactivity and fairness for time-sharing systems.
+      </p>
+      <div class="callout">
+        <p><strong>Trade-off:</strong> <em>Quantum size vs. overhead.</em> A short quantum improves responsiveness but increases context-switch overhead; a long quantum reduces overhead but increases latency for interactive tasks. Real-world schedulers adapt quanta based on workload hints and priorities.</p>
+      </div>
+      <p>
+        <strong>Compare & Contrast:</strong> FCFS is predictable and cache-friendly for batch workloads but poor for mixed interactive tasks. RR excels in responsiveness but can hurt cache locality due to frequent switches. Many production kernels use <abbr title="Multi-level Feedback Queue: priority queues with promotion/demotion based on observed behavior">MLFQ</abbr>-like designs to blend benefits.
+      </p>
+      <p>
+        <strong>Analogy:</strong> Think of a help desk. FCFS serves customers in arrival order—simple but slow if the first customer has a complex request. RR is like giving each customer a minute to explain before rotating—everyone is heard, but the agent spends time context switching between cases.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="2-3">2.3 Threads vs. Processes</h2>
+      <p>
+        Threads share the containing process’s address space and resources, enabling efficient communication via shared memory. Each thread still has its own <abbr title="Stack: per-thread region storing call frames, locals, return addresses">stack</abbr> and CPU register state. Creating a thread is typically cheaper than creating a process, and switching between threads within the same process avoids changing address spaces.
+      </p>
+      <p class="callout danger">
+        <strong>Risk:</strong> Shared memory means potential <abbr title="Race Condition: incorrect behavior from unsynchronized concurrent access">race conditions</abbr>. Without proper synchronization (mutexes, condition variables), threads can corrupt data structures or observe inconsistent state.
+      </p>
+      <p>
+        <strong>Example 1:</strong> A web server uses many threads to serve requests concurrently, sharing caches and connection pools; threads reduce per-request overhead.
+      </p>
+      <p>
+        <strong>Example 2:</strong> A build system spawns multiple <em>processes</em> for isolation (each compiler instance has its own address space), trading higher creation cost for robustness—if one crashes, others survive.
+      </p>
+      <table>
+        <thead>
+          <tr><th>Aspect</th><th>Process</th><th>Thread</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Address space</td><td>Separate</td><td>Shared (within process)</td></tr>
+          <tr><td>Creation cost</td><td>Higher</td><td>Lower</td></tr>
+          <tr><td>Isolation</td><td>Strong</td><td>Weak (bugs propagate)</td></tr>
+          <tr><td>Communication</td><td>IPC (pipes, sockets)</td><td>Shared data + locks</td></tr>
+          <tr><td>Failure blast radius</td><td>Small (usually)</td><td>Larger (whole process)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2 id="2-4">2.4 Context Switching Workflow</h2>
+      <p>
+        A context switch occurs when the CPU stops running one thread and starts another. Reasons include time-slice expiration, a higher-priority thread becoming ready, or the current thread blocking on I/O or a lock.
+      </p>
+      <ol>
+        <li><strong>Trap/interrupt:</strong> A timer interrupt or system call transfers control to the kernel (privileged mode).</li>
+        <li><strong>Save state:</strong> The kernel saves the outgoing thread’s registers (<abbr title="General-Purpose Registers">GPRs</abbr>, <abbr title="Program Counter / Instruction Pointer">PC</abbr>, <abbr title="Stack Pointer">SP</abbr>, flags; sometimes <abbr title="Floating Point Unit">FPU</abbr>/<abbr title="Single Instruction, Multiple Data">SIMD</abbr> state) into its kernel stack or a thread control block.</li>
+        <li><strong>Choose next:</strong> The scheduler selects a ready thread according to policy (e.g., RR), possibly updating accounting and priorities.</li>
+        <li><strong>Address space:</strong> If the next thread is in a different process, the kernel switches page tables (<abbr title="Translation Lookaside Buffer: CPU cache of virtual→physical translations">TLB</abbr> may be flushed or tagged).</li>
+        <li><strong>Restore state:</strong> Load registers of the incoming thread and return to user mode at its PC.</li>
+      </ol>
+      <p class="callout info">
+        <strong>Performance note:</strong> Switching between threads in the <em>same</em> process avoids changing page tables, which can preserve TLB entries. That’s one reason thread-based concurrency can be efficient for CPU-bound pipelines—assuming proper synchronization.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="resources">Resources & Further Reading</h2>
+      <div class="resource-list">
+        <div class="item">
+          <div>
+            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces — Processes & Scheduling</a>
+            <div class="meta">Approachable chapters on process model, scheduling, and context switching.</div>
+          </div>
+          <span class="badge">Open</span>
+        </div>
+        <div class="item">
+          <div>
+            <a class="external" href="https://man7.org/linux/man-pages/man1/ps.1.html" target="_blank">Linux <code>ps(1)</code> and <code>top(1)</code></a>
+            <div class="meta">Inspecting process state and CPU usage on real systems.</div>
+          </div>
+          <span class="badge">Docs</span>
+        </div>
+        <div class="item">
+          <div>
+            <a class="external" href="https://www.os-book.com/" target="_blank">Operating System Concepts — Scheduling Basics</a>
+            <div class="meta">Background on classic policies (FCFS, RR) and goals (fairness, throughput, latency).</div>
+          </div>
+          <span class="badge">Textbook</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section practice">
+      <div class="title">Practice Tasks <span class="badge">~60–90 min</span></div>
+      <ol>
+        <li><strong>Process Census (10–15 min):</strong> Run <code class="kbd">ps aux | head</code> and <code class="kbd">top</code>. Identify 5 processes, their PIDs, CPU%, and state (<abbr title="Runnable, Sleeping, etc.">R/S</abbr>). <em>Success:</em> You can explain what each one is doing and why its state makes sense.</li>
+        <li><strong>Round-Robin Thought Experiment (10–15 min):</strong> Given three CPU-bound tasks A/B/C arriving together and a 50ms quantum, sketch the execution order for 300ms. <em>Success:</em> You can show preemptions and calculate each task’s CPU share.</li>
+        <li><strong>Threads in Python (20–30 min):</strong> Write a short program that spawns two threads incrementing a shared counter 100k times without locks; observe inconsistent results. Add a <abbr title="Mutual Exclusion">mutex</abbr> and compare. <em>Success:</em> You can articulate the race and why locking fixes it.</li>
+        <li><strong>Context Switch Diary (15–20 min):</strong> During heavy multitasking, run <code class="kbd">vmstat 1</code> or <code class="kbd">pidstat -w 1</code> (if available). Note context switches per second and correlate with perceived responsiveness. <em>Success:</em> A short paragraph connecting metrics to experience.</li>
+      </ol>
+    </section>
+
+    <section class="section mastery">
+      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
+
+      <details>
+        <summary>1) Define a <em>process</em> and list three attributes.</summary>
+        <p><strong>Sample answer:</strong> A process is an executing program with its own virtual address space and resources. Attributes: PID, open file table, scheduling priority, and accounting info.</p>
+      </details>
+
+      <details>
+        <summary>2) Define a <em>thread</em> and explain what it shares with peers.</summary>
+        <p><strong>Sample answer:</strong> A thread is a schedulable execution unit with its own registers and stack that shares the process’s code, heap, and file descriptors with other threads.</p>
+      </details>
+
+      <details>
+        <summary>3) FCFS vs. Round-Robin — when would you prefer each?</summary>
+        <p><strong>Sample answer:</strong> FCFS for long batch jobs where simplicity and cache locality matter; RR for interactive time-sharing to bound response time and prevent starvation.</p>
+      </details>
+
+      <details>
+        <summary>4) What state is saved/restored during a context switch?</summary>
+        <p><strong>Sample answer:</strong> CPU registers (GPRs, PC/IP, SP), flags, sometimes FPU/SIMD state; if switching processes, page table base; kernel also updates accounting and run queues.</p>
+      </details>
+
+      <details>
+        <summary>5) Apply: Opening a browser spawns many processes—why not threads?</summary>
+        <p><strong>Sample answer:</strong> Separate processes isolate failures and permissions (e.g., per-tab sandboxes); crashes or leaks are contained. Threads are cheaper but share fate and memory.</p>
+      </details>
+
+      <details>
+        <summary>6) Evaluate: What’s the risk of setting a very small time quantum?</summary>
+        <p><strong>Sample answer:</strong> High context-switch overhead reduces throughput and cache efficiency, potentially harming battery life and performance despite improved responsiveness.</p>
+      </details>
+
+      <details>
+        <summary>7) Explain why two threads incrementing a shared counter without locks can yield the wrong final value.</summary>
+        <p><strong>Sample answer:</strong> The increment is a read–modify–write sequence; interleavings cause lost updates unless made atomic via locks or atomic instructions.</p>
+      </details>
+    </section>
+
+    <section class="section">
+      <h2 id="recap">Recap & Next Steps</h2>
+      <ul>
+        <li>A <em>process</em> is the resource container; <em>threads</em> are the schedulable units.</li>
+        <li>Schedulers balance throughput, latency, and fairness; RR improves responsiveness versus FCFS.</li>
+        <li>Context switches save/restore state; switching address spaces is costlier than switching threads within one process.</li>
+      </ul>
+      <p><strong>Up next:</strong> Chapter 3 builds on this by introducing <em>virtual memory</em>, paging, and how the OS maps addresses efficiently and safely.</p>
+    </section>
+
+    <nav class="next-prev">
+      <a href="chapters/ch01.html" rel="prev">Previous: Introduction & Philosophy</a>
+      <a href="chapters/ch03.html" rel="next">Next: Memory Management Basics</a>
+    </nav>
+
+    <!--
+    CHECKLIST
+    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for page location)
+    - [x] <base> present & correct
+    - [x] Canonical nav verbatim; active link correct
+    - [x] Pager prev/next valid
+    - [x] ToC consistency (this is ch02)
+    - [x] Sections meet Depth minima (≥1,200 words, examples, compare/contrast, analogy, trade-off)
+    - [x] Practice 3–5 tasks w/ criteria; Mastery 5–7 Qs with answers
+    - [x] ≥8 glossary terms via <abbr>; ≥1 figure
+    - [x] Asset path ../assets/process-thread-model.svg
+    -->
+  </main>
+
+  <footer class="site-footer container">
+    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+  </footer>
+</body>
+</html>

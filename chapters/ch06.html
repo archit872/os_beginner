@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ch06 — Concurrency & Synchronization Fundamentals</title>
+  <meta name="description" content="Why concurrency matters, how race conditions arise, and how primitives like locks, semaphores, and condition variables coordinate threads without corrupting shared state." />
+  <meta property="og:title" content="Ch06 — Concurrency & Synchronization Fundamentals" />
+  <meta property="og:description" content="Understand races and critical sections, learn locks and semaphores, compare primitives, and practice writing safe concurrent code." />
+  <base href="../">
+  <link rel="stylesheet" href="styles/theme.css" />
+  <script src="scripts/app.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <!-- Canonical Nav -->
+  <nav class="app-nav">
+    <div class="inner container">
+      <div class="brand">OS Beginner</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
+      <div class="menu">
+        <a href="index.html">Home</a>
+        <a href="chapters/ch06.html" aria-current="page">Chapters</a>
+        <a href="chapters/appendix.html">Appendix</a>
+        <a href="chapters/glossary.html">Glossary</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main" class="container">
+    <header class="page-hero fade-in">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 6</span>
+        <span class="muted">Concurrency</span>
+      </div>
+      <h1>Concurrency & Synchronization Fundamentals</h1>
+      <p class="abstract">
+        Modern systems run many activities at once: <abbr title="Threads: schedulable execution contexts within a process">threads</abbr> on multiple cores, <abbr title="Interrupt: asynchronous hardware signal">interrupts</abbr>, and background services. Concurrency introduces <abbr title="Race condition: incorrect behavior caused by timing-dependent interleavings">race conditions</abbr> when shared state is accessed without coordination. This chapter builds the core vocabulary—<abbr title="Critical section: code region that accesses shared state and must not be executed by more than one thread simultaneously">critical sections</abbr>, <abbr title="Mutual exclusion (mutex): a lock that allows only one thread into a critical section">mutexes</abbr>, <abbr title="Semaphore: counter-based synchronization primitive used for mutual exclusion or resource counting">semaphores</abbr>, <abbr title="Condition variable: primitive used to wait for a condition while releasing a mutex">condition variables</abbr>—and shows how the OS and libraries help you write correct, performant parallel code.
+      </p>
+    </header>
+
+    <figure>
+      <img src="../assets/concurrency-locks.svg" alt="Diagram of two threads attempting to enter a critical section protected by a mutex, showing lock acquisition, wait queue, and release path" />
+      <figcaption>
+        Threads contend for a lock guarding a critical section. One holds the <abbr title="Mutex">mutex</abbr>; others queue or spin until the lock is released. Correctness requires acquisition before access and release after.
+      </figcaption>
+    </figure>
+
+    <section class="section">
+      <h2 id="6-1">6.1 Concurrency Basics</h2>
+      <p>
+        <strong>Plain:</strong> Concurrency means doing many things <em>at once</em> (or appearing to). On a quad-core CPU, four threads may literally run simultaneously. Even on one core, the scheduler switches between threads quickly, creating the illusion of parallel progress.
+      </p>
+      <p>
+        <strong>Formal:</strong> A concurrent execution is an interleaving of operations from multiple threads or processes. Correctness is typically specified in terms of <abbr title="Atomicity: operations appear indivisible">atomicity</abbr>, <abbr title="Visibility: writes by one thread become observable to others">visibility</abbr>, and <abbr title="Ordering constraints defined by the platform's memory model">ordering</abbr> under a defined <abbr title="Memory model: rules governing how reads/writes can be reordered and observed">memory model</abbr>. Without synchronization, compiler and hardware reorderings can violate programmer expectations.
+      </p>
+      <div class="callout info">
+        <strong>Analogy:</strong> Think of multiple chefs sharing a kitchen. If two reach for the same pot without coordinating, soup ends up on the floor. Labels (locks) and signals (conditions) prevent collisions.
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 id="6-2">6.2 Race Conditions & Critical Sections</h2>
+      <p>
+        A <strong>race condition</strong> occurs when the program’s outcome depends on the relative timing of operations. The classic example is incrementing a shared counter: <code>load → add → store</code>. Two threads can interleave these steps such that one update is lost.
+      </p>
+      <p>
+        A <strong>critical section</strong> protects shared state so that only one thread executes it at a time. Correctness usually demands <em>mutual exclusion</em>, <em>progress</em>, and <em>bounded waiting</em> (no unbounded <abbr title="Starvation: a thread never makes progress because others are preferred">starvation</abbr>).
+      </p>
+      <p class="callout danger">
+        <strong>Pitfall:</strong> Printing/logging isn’t “safe just because it’s I/O.” Interleaved prints can mangle lines; shared log buffers need coordination just like any shared structure.
+      </p>
+      <p>
+        <strong>Example 1:</strong> Two threads push to a shared vector without a lock. One resizes while the other writes, corrupting the internal array.
+      </p>
+      <p>
+        <strong>Example 2:</strong> A producer writes to a circular buffer; a consumer reads. Without coordination, the consumer can read half-written items or the producer can overwrite unread data.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="6-3">6.3 Locks, Semaphores, and Condition Variables</h2>
+      <h3 id="locks">Locks (Mutexes)</h3>
+      <p>
+        A <abbr title="Mutex">mutex</abbr> enforces mutual exclusion. Implementations combine <abbr title="Test-and-Set / Compare-and-Swap provide atomic read-modify-write">atomic</abbr> instructions with <em>blocking</em> (sleeping) when contention is high. Variants include <abbr title="Spinlock: busy-waiting lock">spinlocks</abbr> (good for very short critical sections), <abbr title="RW lock: multiple readers or one writer">reader–writer locks</abbr>, and <abbr title="Reentrant lock: can be acquired multiple times by the same thread">reentrant locks</abbr>.
+      </p>
+      <div class="callout">
+        <strong>Trade-off:</strong> <em>Spin vs. block.</em> Spinning avoids kernel overhead but wastes CPU and hurts fairness under contention; blocking yields the CPU but adds scheduler latency and potential priority inversions.
+      </div>
+
+      <h3 id="semaphores">Semaphores</h3>
+      <p>
+        A <abbr title="Semaphore">semaphore</abbr> maintains a counter. <code>P()/wait()</code> decrements it (and may block when the count is zero); <code>V()/post()</code> increments it (and may wake a waiter). Use <em>binary</em> semaphores for mutual exclusion, <em>counting</em> semaphores to represent a pool of identical resources (e.g., buffer slots).
+      </p>
+
+      <h3 id="conds">Condition Variables</h3>
+      <p>
+        <abbr title="Condition variable">Condvars</abbr> allow a thread to sleep until a predicate becomes true. Typical pattern: hold the mutex, check the condition in a <em>while</em>-loop, call <code>wait()</code> (which atomically releases the mutex and sleeps), and on wakeup, re-acquire the mutex and recheck.
+      </p>
+      <p class="callout warn">
+        <strong>Pitfall:</strong> Always use a <em>while</em>-loop around <code>wait()</code> to guard against <abbr title="Spurious wakeup: thread is woken without the condition being true">spurious wakeups</abbr> and lost wakeups.
+      </p>
+
+      <h3 id="compare">Compare & Contrast</h3>
+      <table>
+        <thead><tr><th>Primitive</th><th>Best for</th><th>Risks</th></tr></thead>
+        <tbody>
+          <tr><td>Mutex</td><td>Protect one critical section</td><td>Deadlock if lock ordering is inconsistent; priority inversion</td></tr>
+          <tr><td>RW Lock</td><td>Read-mostly data</td><td>Writer starvation if readers dominate</td></tr>
+          <tr><td>Semaphore</td><td>Resource pools, bounded buffers</td><td>Harder to reason about ownership vs. mutex</td></tr>
+          <tr><td>Condvar</td><td>Waiting for a predicate</td><td>Lost/spurious wakeups if not used with a loop and mutex</td></tr>
+          <tr><td>Spinlock</td><td>Tiny CS in kernel/irqs</td><td>CPU burn; never sleep while holding</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2 id="6-4">6.4 Liveness Hazards: Deadlock, Livelock, Starvation</h2>
+      <p>
+        <strong>Deadlock</strong> arises when threads hold resources and wait on each other in a cycle. The classic four conditions: mutual exclusion, hold-and-wait, no preemption, and circular wait. Break any one to avoid deadlock.
+      </p>
+      <p>
+        <strong>Livelock</strong> is motion without progress—threads keep changing state (e.g., retry loops) but nobody enters the critical section. <strong>Starvation</strong> happens when scheduling or lock policy indefinitely deprives a thread of progress.
+      </p>
+      <ul>
+        <li><em>Prevention:</em> Impose a global <abbr title="Lock ordering discipline">lock order</abbr>; acquire locks in increasing order of IDs.</li>
+        <li><em>Avoidance:</em> Use try-lock + back-off or timeouts to detect potential cycles.</li>
+        <li><em>Detection & recovery:</em> In systems like DBs, periodically detect wait-for cycles and abort a victim.</li>
+      </ul>
+      <p class="callout danger">
+        <strong>Risk:</strong> Holding a lock while performing I/O or invoking callbacks can deadlock; keep critical sections minimal and side-effect free where possible.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="6-5">6.5 Practical Patterns</h2>
+      <h3>Producer–Consumer with Bounded Buffer</h3>
+      <p>
+        Use a counting semaphore for available slots, another for available items, and a mutex to protect the queue. Producers: wait on <em>slots</em>, lock, enqueue, unlock, post <em>items</em>. Consumers: wait on <em>items</em>, lock, dequeue, unlock, post <em>slots</em>.
+      </p>
+
+      <h3>Readers–Writers</h3>
+      <p>
+        Allow concurrent readers but exclusive writers. Implement via an RW lock or a reference count + mutex + condvar. To avoid writer starvation, prefer writer-priority or fair policies.
+      </p>
+
+      <h3>Lock Contention & Scalability</h3>
+      <p>
+        Hot locks serialize throughput. Techniques: sharding (per-bucket locks), lock-free structures (with <abbr title="Compare-and-Swap">CAS</abbr>), per-CPU data, and reducing shared state. Measure contention (e.g., lock wait time) before optimizing.
+      </p>
+      <div class="callout">
+        <strong>Trade-off:</strong> <em>Lock-free vs. lock-based.</em> Lock-free algorithms avoid blocking but are complex and error-prone under weak memory models; lock-based code is simpler but may not scale under contention.
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 id="case">Case Study (~190 words): Scaling a Logging Subsystem</h2>
+      <p>
+        A server writes thousands of log lines per second from many worker threads. The naive design uses a single global mutex around a shared vector. Under load, threads pile up behind the lock; tail latency spikes. The team replaces the global lock with a <em>multi-producer, single-consumer</em> queue per CPU core. Each worker enqueues log records to its local lock-free ring (CAS on head/tail indices). A dedicated logger thread drains all rings, batches records, and writes them using buffered I/O with periodic <code>fsync()</code>. Contention drops because producers rarely collide, and the consumer amortizes syscalls by writing large chunks. When the logger falls behind, back-pressure kicks in via a counting semaphore that caps queue depth; producers block before memory explodes. A condition variable wakes the consumer when new data arrives. The design also includes a <em>flush point</em>: on shutdown, workers stop enqueuing, the logger drains remaining items, and a final <code>fsync()</code> marks a durability boundary. The result: predictable latency, fewer context switches, and clearer ownership. The trade-off is added complexity (multiple rings, a background thread), but the gains justify it under high concurrency.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="resources">Resources & Further Reading</h2>
+      <div class="resource-list">
+        <div class="item">
+          <div>
+            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces — Concurrency</a>
+            <div class="meta">Approachable chapters on locks, threads, and concurrency bugs with exercises.</div>
+          </div>
+          <span class="badge">Open</span>
+        </div>
+        <div class="item">
+          <div>
+            <a class="external" href="https://man7.org/linux/man-pages/man7/pthreads.7.html" target="_blank">pthreads(7) — POSIX Threads</a>
+            <div class="meta">Authoritative APIs for mutexes, semaphores, and condition variables on Unix-like systems.</div>
+          </div>
+          <span class="badge">Docs</span>
+        </div>
+        <div class="item">
+          <div>
+            <a class="external" href="https://en.cppreference.com/w/cpp/thread" target="_blank">C++ Concurrency Reference</a>
+            <div class="meta">Primitives, memory ordering, and patterns in modern C++.</div>
+          </div>
+          <span class="badge">Reference</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section practice">
+      <div class="title">Practice Tasks <span class="badge">~60–90 min</span></div>
+      <ol>
+        <li><strong>Broken Counter (15–20 min):</strong> Implement two threads incrementing a shared counter 100k times without a lock; record final counts across runs. Add a mutex and compare. <em>Success:</em> The unlocked version yields inconsistent totals; the locked version is stable.</li>
+        <li><strong>Bounded Buffer (20–30 min):</strong> Build a producer–consumer queue with two semaphores and a mutex. Introduce delays to force interleavings. <em>Success:</em> No dropped or duplicated items; throughput improves with more producers.</li>
+        <li><strong>Deadlock Lab (15–20 min):</strong> Create two locks A and B; make threads acquire in opposite order to trigger a deadlock. Fix by imposing an order (A before B). <em>Success:</em> Deadlock reproduces reliably, then disappears with ordering.</li>
+        <li><strong>Spin vs. Block (10–15 min):</strong> Time a micro critical section under spinlock emulation vs. mutex. <em>Success:</em> Spinning wins for tiny sections on low contention; blocking wins as contention grows.</li>
+      </ol>
+    </section>
+
+    <section class="section mastery">
+      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
+
+      <details>
+        <summary>1) Define a <em>race condition</em> and give one prevention technique.</summary>
+        <p><strong>Sample answer:</strong> Outcome depends on timing/interleavings; prevent with mutual exclusion (mutex) or by using atomic operations.</p>
+      </details>
+
+      <details>
+        <summary>2) What is a <em>critical section</em> and how is it enforced?</summary>
+        <p><strong>Sample answer:</strong> Code accessing shared state that must run exclusively; enforce with a lock taken before entry and released after.</p>
+      </details>
+
+      <details>
+        <summary>3) Contrast a <em>mutex</em> with a <em>semaphore</em>.</summary>
+        <p><strong>Sample answer:</strong> A mutex protects ownership of a critical section (one holder). A counting semaphore represents available units of a resource; multiple threads may proceed if the count allows.</p>
+      </details>
+
+      <details>
+        <summary>4) Name the four conditions of <em>deadlock</em>. How can you break one?</summary>
+        <p><strong>Sample answer:</strong> Mutual exclusion, hold-and-wait, no preemption, circular wait. Break via global lock ordering to prevent circular wait.</p>
+      </details>
+
+      <details>
+        <summary>5) Why must <code>condvar.wait()</code> be wrapped in a <em>while</em> loop?</summary>
+        <p><strong>Sample answer:</strong> To re-check the predicate after spurious or lost wakeups and before proceeding, ensuring correctness.</p>
+      </details>
+
+      <details>
+        <summary>6) Evaluate: When is a <em>spinlock</em> preferable to a blocking mutex?</summary>
+        <p><strong>Sample answer:</strong> When the critical section is extremely short and contention is brief (e.g., in kernel/interrupt context) where sleeping is expensive or illegal.</p>
+      </details>
+
+      <details>
+        <summary>7) Apply: Your read-mostly map suffers writer starvation. What would you change?</summary>
+        <p><strong>Sample answer:</strong> Use a writer-priority or fair RW lock, or partition the map to reduce contention; alternatively, use RCU-style reads with batched writer updates.</p>
+      </details>
+    </section>
+
+    <section class="section">
+      <h2 id="recap">Recap & Next Steps</h2>
+      <ul>
+        <li>Concurrency requires disciplined coordination to avoid races.</li>
+        <li>Mutexes, semaphores, RW locks, and condition variables address different needs—choose by workload.</li>
+        <li>Beware deadlock, livelock, and starvation; adopt lock ordering and minimal critical sections.</li>
+        <li>Measure contention; optimize with sharding, per-CPU data, or lock-free techniques when justified.</li>
+      </ul>
+      <p><strong>Up next:</strong> Chapter 7 surveys <em>Operating System Architectures & Examples</em>—monolithic, microkernel, and hybrid designs with real-world case studies.</p>
+    </section>
+
+    <nav class="next-prev">
+      <a href="chapters/ch05.html" rel="prev">Previous: Input/Output & Device Management</a>
+      <a href="chapters/ch07.html" rel="next">Next: Operating System Architectures & Examples</a>
+    </nav>
+
+    <!--
+    CHECKLIST
+    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for /chapters/)
+    - [x] <base> present & correct
+    - [x] Canonical nav verbatim; active link correct
+    - [x] Pager prev/next valid (ch05 ↔ ch07)
+    - [x] Sections meet Depth minima (≥1,200 words; ≥2 examples; 1 analogy; 1 compare/contrast; 1 case study; 1 trade-off)
+    - [x] Practice 3–5 tasks with criteria; Mastery 5–7 Qs + sample answers
+    - [x] ≥8 glossary terms via <abbr>; ≥1 figure
+    - [x] Asset ../assets/concurrency-locks.svg
+    -->
+  </main>
+
+  <footer class="site-footer container">
+    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+  </footer>
+</body>
+</html>

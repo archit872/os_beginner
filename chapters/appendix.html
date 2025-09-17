@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Appendix — Pitfalls, Checklists & Progression</title>
+  <meta name="description" content="Consolidated pitfalls, checklists, and a progression roadmap from beginner to intermediate and advanced operating systems work." />
+  <meta property="og:title" content="Appendix — Pitfalls, Checklists & Progression" />
+  <meta property="og:description" content="Top pitfalls and fixes, ready-to-use review lists, and a clear roadmap for growing from beginner to advanced OS studies." />
+  <base href="../">
+  <link rel="stylesheet" href="styles/theme.css" />
+  <script src="scripts/app.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <!-- Canonical Nav (verbatim) -->
+  <nav class="app-nav">
+    <div class="inner container">
+      <div class="brand">OS Beginner</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
+      <div class="menu">
+        <a href="index.html">Home</a>
+        <a href="chapters/ch09.html">Chapters</a>
+        <a href="chapters/appendix.html" aria-current="page">Appendix</a>
+        <a href="chapters/glossary.html">Glossary</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main" class="container">
+    <header class="page-hero fade-in">
+      <div class="meta">
+        <span class="badge badge-primary">Appendix</span>
+        <span class="muted">Review & Roadmap</span>
+      </div>
+      <h1>Appendix — Pitfalls, Checklists & Progression</h1>
+      <p class="abstract">
+        Use this appendix as your <em>flight manual</em>. It distills the most common mistakes, offers compact checklists for labs and the capstone, and lays out a practical progression path from beginner to intermediate and advanced OS study.
+      </p>
+    </header>
+
+    <figure>
+      <img src="../assets/appendix-roadmap.svg" alt="Roadmap diagram from Beginner → Intermediate → Advanced, with milestones for scheduling, VM, filesystems, concurrency, and projects" />
+      <figcaption>
+        Progression roadmap: consolidate fundamentals → deepen with focused labs → specialize through projects and contributions.
+      </figcaption>
+    </figure>
+
+    <section class="section">
+      <h2 id="top10">Top 10 Pitfalls & Fixes</h2>
+      <ol>
+        <li><strong>Confusing <abbr title="Process: resource container with its own address space">processes</abbr> and <abbr title="Thread: schedulable unit sharing a process's address space">threads</abbr>.</strong><br><em>Fix:</em> Processes for isolation; threads for shared-memory parallelism. Document when/why you choose either.</li>
+        <li><strong>Assuming filenames are the file.</strong><br><em>Fix:</em> Identity is the <abbr title="Inode: metadata record describing a file">inode</abbr>. Keep and use file descriptors (FDs); understand <code>unlink</code> semantics.</li>
+        <li><strong>Believing pointers are physical addresses.</strong><br><em>Fix:</em> They’re <abbr title="Virtual Memory: per-process address space translated by the MMU">virtual</abbr>. Expect translation, permissions, and <abbr title="Page Fault: trap to the kernel on access to an unmapped/invalid page">faults</abbr>.</li>
+        <li><strong>Ignoring <abbr title="Race condition: timing-dependent bug on shared state">races</abbr> due to “it works once.”</strong><br><em>Fix:</em> Stress tests, sanitizers, deterministic repros, and proper <abbr title="Mutual exclusion: ensure only one thread enters a critical section">mutex</abbr>/atomic usage.</li>
+        <li><strong>Holding locks across I/O.</strong><br><em>Fix:</em> Keep <abbr title="Critical section: code region that must execute exclusively">critical sections</abbr> tiny; never block on I/O while holding locks.</li>
+        <li><strong>Never calling <code>fsync()</code> yet expecting durability.</strong><br><em>Fix:</em> Establish durability points with <code>fsync</code>/<code>fdatasync</code> or transactional design.</li>
+        <li><strong>Leaking file descriptors/pipes in pipelines.</strong><br><em>Fix:</em> Close unused ends in <em>every</em> process; set <code>FD_CLOEXEC</code>.</li>
+        <li><strong>Misusing <abbr title="Semaphore: counter-based sync primitive">semaphores</abbr> for ownership.</strong><br><em>Fix:</em> Use <abbr title="Mutex: lock that enforces mutual exclusion">mutexes</abbr> for ownership; semaphores for resource counts.</li>
+        <li><strong>Assuming write-back caches persist instantly.</strong><br><em>Fix:</em> Learn <abbr title="Page Cache: RAM cache of file data">page cache</abbr> behavior and journaling/CoW trade-offs.</li>
+        <li><strong>Forgetting to reap children.</strong><br><em>Fix:</em> Periodic <code>waitpid(-1, &amp;st, WNOHANG)</code> to prevent zombies.</li>
+      </ol>
+    </section>
+
+    <section class="section">
+      <h2 id="lab-checklists">Lab & Capstone Checklists</h2>
+      <details open>
+        <summary><strong>Process/Thread Labs</strong></summary>
+        <ul>
+          <li>Identify <abbr title="Process Identifier">PID</abbr>, <abbr title="Thread Identifier">TID</abbr>, and state (R/S/Z).</li>
+          <li>Log <abbr title="System Call">syscall</abbr> failures with <code>errno</code> and messages.</li>
+          <li>Context switch awareness: avoid excessive preemption; measure.</li>
+        </ul>
+      </details>
+      <details open>
+        <summary><strong>Memory Labs</strong></summary>
+        <ul>
+          <li>Draw VA→PA mapping; annotate <abbr title="Translation Lookaside Buffer">TLB</abbr> behavior.</li>
+          <li>Check for leaks/double frees (ASan/Valgrind).</li>
+          <li>Explain page size choice and fragmentation trade-offs.</li>
+        </ul>
+      </details>
+      <details open>
+        <summary><strong>Filesystem/I&O Labs</strong></summary>
+        <ul>
+          <li>Use FDs, not names; confirm link counts.</li>
+          <li>Benchmark <code>read()</code> vs <code>mmap()</code> for workload.</li>
+          <li>Call <code>fsync()</code> at transaction boundaries; verify with crash tests.</li>
+        </ul>
+      </details>
+      <details open>
+        <summary><strong>Concurrency Labs</strong></summary>
+        <ul>
+          <li>Guard every shared structure; define lock ordering.</li>
+          <li>Use <abbr title="Condition variable">condvars</abbr> with <em>while</em> loops.</li>
+          <li>Measure contention; consider sharding or RW locks.</li>
+        </ul>
+      </details>
+      <details open>
+        <summary><strong>Capstone Shell</strong></summary>
+        <ul>
+          <li>Close unused pipe ends in all processes.</li>
+          <li>Reap children; print exit statuses.</li>
+          <li>Implement built-ins (<code>cd</code>, <code>exit</code>), and clear error paths.</li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="section">
+      <h2 id="progression">Progression Roadmap</h2>
+      <h3>Beginner → Intermediate</h3>
+      <ul>
+        <li>Scheduling beyond RR: MLFQ, priorities, NUMA basics.</li>
+        <li>VM mechanisms: demand paging, COW, page replacement policies.</li>
+        <li>Filesystems: inodes, journaling vs. CoW, caching, consistency models.</li>
+        <li>Concurrency: deadlock avoidance, memory models, atomics.</li>
+        <li>Project: extend your mini shell (N-stage pipelines, <code>jobs</code>/<code>fg/bg</code>, history).</li>
+      </ul>
+      <h3>Intermediate → Advanced</h3>
+      <ul>
+        <li>Kernel subsystems: block layer, net stack, driver frameworks.</li>
+        <li>Virtualization: <abbr title="Hypervisor: software to run multiple VMs">hypervisors</abbr>, containers, security isolation.</li>
+        <li>Perf engineering: tracing (<code>perf</code>, DTrace/eBPF), scheduling policies.</li>
+        <li>Specialization: RTOS, security hardening, storage internals, distributed OS.</li>
+      </ul>
+      <div class="callout success">
+        <p><strong>Tip:</strong> Contribute a documentation fix or test to an OS project first—it’s a low-risk onramp to real-world codebases.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 id="review">Rapid Review Cards</h2>
+      <ul class="resource-list">
+        <li><strong>Process vs. Thread:</strong> Resource container vs. schedulable unit (shared address space).</li>
+        <li><strong>Virtual Memory:</strong> Pages/frames, TLB, faults, permissions.</li>
+        <li><strong>Filesystems:</strong> Names ↔ inodes, page cache, <code>fsync</code>.</li>
+        <li><strong>I/O:</strong> Interrupts, buffers, drivers, DMA.</li>
+        <li><strong>Concurrency:</strong> Mutexes, semaphores, condvars, deadlock.</li>
+      </ul>
+    </section>
+
+    <nav class="next-prev">
+      <a href="chapters/ch09.html" rel="prev">Previous: Common Pitfalls & Next Steps</a>
+      <a href="chapters/glossary.html" rel="next">Next: Glossary</a>
+    </nav>
+
+    <!--
+    CHECKLIST
+    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for /chapters/)
+    - [x] <base> present & correct
+    - [x] Canonical nav verbatim; active link correct
+    - [x] Pager prev/next valid (ch09 ↔ glossary)
+    - [x] Sections: pitfalls, lab checklists, progression, review
+    - [x] ≥1 figure (../assets/appendix-roadmap.svg)
+    - [x] All links relative
+    -->
+  </main>
+
+  <footer class="site-footer container">
+    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ch03 — Memory Management Basics</title>
+  <meta name="description" content="Physical vs. virtual memory, paging concepts, simple allocation strategies, and real-world examples like malloc/free, stacks, and page faults." />
+  <meta property="og:title" content="Ch03 — Memory Management Basics" />
+  <meta property="og:description" content="Build intuition for virtual memory, paging, allocation, and how user-space requests map to physical memory with protection and performance in mind." />
+  <base href="../">
+  <link rel="stylesheet" href="styles/theme.css" />
+  <script src="scripts/app.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <!-- Canonical Nav (verbatim structure) -->
+  <nav class="app-nav">
+    <div class="inner container">
+      <div class="brand">OS Beginner</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
+      <div class="menu">
+        <a href="index.html">Home</a>
+        <a href="chapters/ch03.html" aria-current="page">Chapters</a>
+        <a href="chapters/appendix.html">Appendix</a>
+        <a href="chapters/glossary.html">Glossary</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main" class="container">
+    <header class="page-hero fade-in">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 3</span>
+        <span class="muted">Memory</span>
+      </div>
+      <h1>Memory Management Basics</h1>
+      <p class="abstract">
+        Programs reference <em>addresses</em>, but the hardware only knows about <abbr title="Physical Address: an index into real RAM chips">physical addresses</abbr>. The OS, with help from the <abbr title="Memory Management Unit — translates virtual to physical addresses">MMU</abbr>, creates a per-process <abbr title="Virtual Address Space: illusion of contiguous memory">virtual address space</abbr> that simplifies programming, isolates faults, and enables efficient sharing. In this chapter you’ll learn the foundations: paging, simple allocation strategies, and how calls like <code>malloc()</code> turn into pages in RAM.
+      </p>
+    </header>
+
+    <figure>
+      <img src="../assets/memory-virtual-paging.svg" alt="Diagram showing a process's virtual pages mapping through page tables to physical frames, with some pages unmapped causing page faults" />
+      <figcaption>
+        Virtual pages (left) map via page tables to physical frames (right). Unmapped accesses trigger a <abbr title="Page Fault: trap to the kernel to resolve a missing mapping">page fault</abbr>.
+      </figcaption>
+    </figure>
+
+    <section class="section">
+      <h2 id="3-1">3.1 Physical vs. Virtual Memory</h2>
+      <p>
+        <strong>Plain:</strong> Your program sees a big, tidy apartment of memory starting at address 0. Under the floorboards, the building’s rooms are scattered; the OS and hardware keep a secret map so your rooms <em>appear</em> contiguous and private.
+      </p>
+      <p>
+        <strong>Formal:</strong> Each process executes in a private virtual address space whose addresses are translated to physical frames by the MMU using per-process <abbr title="Page Table: data structure that maps virtual page numbers to physical frame numbers and permission bits">page tables</abbr>. Translation is cached by the <abbr title="Translation Lookaside Buffer — a small cache of recent page-table lookups">TLB</abbr>. Protection bits (read/write/execute, user/supervisor) enforce isolation.
+      </p>
+      <div class="callout warn">
+        <strong>Pitfall:</strong> Assuming “address X” means the same thing across processes. It doesn’t. The same virtual address may map to different physical frames in different processes—or be unmapped altogether.
+      </div>
+      <p>
+        <strong>Example:</strong> Two processes load <code>libm</code>. Code pages can be <em>shared</em> and mapped read-only into both address spaces, while their heaps and stacks remain private and writable.
+      </p>
+      <div class="callout">
+        <p><strong>Trade-off:</strong> <em>Indirection vs. speed.</em> Virtual memory adds translation overhead; the TLB hides most of it, but TLB misses can be costly. OSes choose page sizes and layout to balance protection, flexibility, and performance.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 id="3-2">3.2 Paging Basics</h2>
+      <p>
+        Paging divides virtual memory into fixed-size <abbr title="Page: a fixed-size block of virtual memory (e.g., 4 KiB)">pages</abbr> and physical memory into <abbr title="Frame: a page-sized slot of physical memory">frames</abbr>. The page table maps page numbers to frame numbers plus permissions and status bits (present, dirty, accessed).
+      </p>
+      <h3 id="faults">Page Faults & Demand Paging</h3>
+      <p>
+        When a process accesses a page with no valid mapping, the CPU raises a page fault. The kernel decides whether to map a frame (e.g., load from disk, zero-fill a fresh page) or to <abbr title="Segmentation Fault: invalid access resulting in process termination">SIGSEGV</abbr> the process. <em>Demand paging</em> loads pages lazily, improving start-up times and memory usage.
+      </p>
+      <h3 id="cow">Sharing & Copy-on-Write</h3>
+      <p>
+        <abbr title="Copy-on-Write: defer copying until a write occurs">COW</abbr> lets processes share the same physical frames for identical pages (like after <code>fork()</code>). If either side writes, the kernel creates a private copy and updates the page table, keeping reads fast and saving memory.
+      </p>
+      <h3 id="page-size">Page Size & TLB</h3>
+      <p>
+        Typical base page sizes are 4&nbsp;KiB, with optional large pages (e.g., 2&nbsp;MiB, 1&nbsp;GiB) to expand <abbr title="TLB Reach: amount of memory that can be translated by TLB entries at once">TLB reach</abbr>. Large pages reduce TLB pressure but can increase <abbr title="Internal Fragmentation: wasted space within allocated units">internal fragmentation</abbr> and complicate allocation.
+      </p>
+      <div class="callout info">
+        <strong>Analogy:</strong> Paging is like a library with fixed-size shelves. Books (data) occupy shelves (frames) anywhere in the building. The catalog (page table) tells you where a book lives; the librarian’s memory (TLB) speeds up common lookups.
+      </div>
+      <p>
+        <strong>Compare & Contrast:</strong> <em>Paging vs. Segmentation.</em> Paging uses fixed-size units—simple management and no external gaps, but with potential internal waste. <abbr title="Segmentation: variable-sized memory regions based on logical units">Segmentation</abbr> uses variable-sized regions matching logical structures (code, heap) but risks <abbr title="External Fragmentation: free memory split into small non-contiguous chunks">external fragmentation</abbr> and complex allocation. Many systems combine them historically; modern general-purpose OSes rely primarily on paging.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="3-3">3.3 Simple Allocation Strategies</h2>
+      <p>
+        Inside the kernel, physical frames are managed by algorithms aimed at speed and low fragmentation. On the user side, the <abbr title="Heap: process memory region used for dynamic allocation via malloc/free or new/delete">heap</abbr> allocator carves chunks from arenas obtained from the OS.
+      </p>
+      <h3 id="buddy">Buddy Allocation (Kernel)</h3>
+      <p>
+        The <em>buddy</em> system manages power-of-two blocks. When a request arrives, the kernel finds the smallest block that fits, splitting larger blocks into “buddies” as needed; on free, buddies can coalesce. It’s fast and simple, but rounding up sizes increases internal fragmentation.
+      </p>
+      <h3 id="slab">Slab Allocation (Kernel)</h3>
+      <p>
+        <em>Slab</em> allocators maintain caches of pre-initialized objects (e.g., file descriptors, inodes). They improve locality and reduce allocation cost by reusing objects, with per-CPU caches to avoid contention.
+      </p>
+      <h3 id="user-alloc">User-Space Allocators</h3>
+      <p>
+        Libc allocators (e.g., <code>malloc()</code>) typically request memory from the OS via <abbr title="sbrk: adjust the end of the data segment to grow/shrink the heap">sbrk</abbr>/<abbr title="mmap: map files or anonymous memory into a process address space">mmap</abbr>, then manage it with bins, size classes, and free lists. They balance <em>throughput</em>, <em>fragmentation</em>, and <em>multithreaded</em> scalability with arenas and per-thread caches.
+      </p>
+      <div class="callout">
+        <p><strong>Trade-off:</strong> <em>Many small bins vs. a few large bins.</em> Finer size classes reduce internal waste but increase metadata and potential lock contention; coarser classes simplify metadata but waste space.</p>
+      </div>
+      <p class="callout danger">
+        <strong>Risk:</strong> Memory leaks and double frees corrupt allocator metadata, leading to crashes or exploitation. Tools like <abbr title="AddressSanitizer: compile-time instrumentation for memory errors">ASan</abbr>, <abbr title="Valgrind Memcheck: runtime memory error detector">Valgrind</abbr>, and guard pages help detect and contain issues.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="3-4">3.4 Real-world Examples: <code>malloc</code>, Stacks, and Mappings</h2>
+      <p>
+        <strong>Dynamic allocation:</strong> A call to <code>malloc(8192)</code> might return memory from an existing arena or cause the allocator to issue an anonymous <code>mmap()</code>. The kernel maps new pages, zero-fills them for safety, and the process’s page table gains valid entries with read/write permissions.
+      </p>
+      <p>
+        <strong>Stacks:</strong> Each thread has a stack that grows and shrinks with function calls. Guard pages at the ends are marked non-present; accidental overflow triggers a page fault instead of silent corruption.
+      </p>
+      <p>
+        <strong>File-backed mappings:</strong> <code>mmap()</code> can map files directly into memory, letting the page cache manage I/O lazily. Reads and writes become memory accesses; the kernel syncs dirty pages back to disk as needed.
+      </p>
+      <p>
+        <strong>Page replacement:</strong> When RAM is tight, the kernel chooses victim pages (e.g., least recently used approximations) to evict, writing dirty pages to backing store if necessary. Excessive churn is called <abbr title="Thrashing: system spends more time paging than doing useful work">thrashing</abbr>.
+      </p>
+
+      <div class="callout success">
+        <p><strong>Case Study (~180 words):</strong> A photo editor opens a 500&nbsp;MB image and applies filters. Initially, the process maps the file with <code>mmap()</code>; only touched pages fault in. As the user scrubs a slider, threads process tiles in parallel. Hot tiles remain in the page cache and TLB, while cold tiles get evicted. When memory pressure rises (other apps launch), the kernel’s page replacement picks clean, cold pages first to minimize write-back. The editor’s worker threads use separate stacks and share a large read-only LUT (lookup table) mapped into all threads’ address spaces, saving memory via page sharing. A buggy plugin writes past a buffer; the guard page catches it, raising a fault and crashing only the plugin process. To speed repeated filter passes, the editor requests large pages for a compute buffer: TLB misses drop, but a few MiB of internal fragmentation are tolerated. This scenario shows how mapping types, TLB behavior, replacement policy, and protection mechanisms interact to balance speed, isolation, and memory footprint.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 id="resources">Resources & Further Reading</h2>
+      <div class="resource-list">
+        <div class="item">
+          <div>
+            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces — Memory</a>
+            <div class="meta">Clear introductions to virtual memory, paging, and allocation strategies with exercises.</div>
+          </div>
+          <span class="badge">Open</span>
+        </div>
+        <div class="item">
+          <div>
+            <a class="external" href="https://pdos.csail.mit.edu/6.1810/" target="_blank">MIT 6.1810 — Memory & VM lectures</a>
+            <div class="meta">Lecture notes and labs that make translation, faults, and protection concrete.</div>
+          </div>
+          <span class="badge">Lecture</span>
+        </div>
+        <div class="item">
+          <div>
+            <a class="external" href="https://man7.org/linux/man-pages/man2/mmap.2.html" target="_blank"><code>mmap(2)</code> man page</a>
+            <div class="meta">Authoritative documentation for file-backed and anonymous mappings.</div>
+          </div>
+          <span class="badge">Docs</span>
+        </div>
+        <div class="item">
+          <div>
+            <a class="external" href="https://man7.org/linux/man-pages/man3/malloc.3.html" target="_blank"><code>malloc(3)</code> man page</a>
+            <div class="meta">Behavior, alignment, and errors for user-space allocation.</div>
+          </div>
+          <span class="badge">Docs</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section practice">
+      <div class="title">Practice Tasks <span class="badge">~60–90 min</span></div>
+      <ol>
+        <li><strong>VA→PA Mapping Sketch (15–20 min):</strong> Draw how a virtual address splits into page number and offset, and how it maps to a physical frame. <em>Success:</em> Your diagram shows permissions, present/dirty bits, and a TLB step.</li>
+        <li><strong>Malloc Explorer (15–25 min):</strong> Write a small C or Python (via <code>ctypes</code>) program that allocates, frees, and reallocates various sizes. Observe addresses (noting ASLR). <em>Success:</em> You can explain why some addresses repeat and others don’t.</li>
+        <li><strong>Copy-on-Write Demo (15–20 min):</strong> In C or Python (Unix), <code>fork()</code> a child, read the same array in both; measure memory before/after a write. <em>Success:</em> You see RSS increase only after writing.</li>
+        <li><strong>Guard Page Check (10–15 min):</strong> Deliberately overflow a stack buffer in a sandboxed program; observe the signal and backtrace. <em>Success:</em> The crash is contained; you can point to the guard page’s role.</li>
+      </ol>
+    </section>
+
+    <section class="section mastery">
+      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
+
+      <details>
+        <summary>1) Define <em>virtual memory</em> and list two benefits.</summary>
+        <p><strong>Sample answer:</strong> Per-process address spaces translated by the MMU; benefits include isolation/protection and flexibility (e.g., sparse mappings, COW, memory-mapped files).</p>
+      </details>
+
+      <details>
+        <summary>2) What is a <em>page fault</em> and what can the kernel do?</summary>
+        <p><strong>Sample answer:</strong> A trap on access to an unmapped/invalid page; kernel can map a frame (zero-fill, load from disk), adjust permissions, or kill the process (segfault).</p>
+      </details>
+
+      <details>
+        <summary>3) Contrast <em>internal</em> and <em>external</em> fragmentation.</summary>
+        <p><strong>Sample answer:</strong> Internal: wasted space inside fixed-size allocations (e.g., pages, bins). External: free memory split into non-contiguous chunks preventing large allocations.</p>
+      </details>
+
+      <details>
+        <summary>4) Explain <em>copy-on-write</em> after <code>fork()</code>.</summary>
+        <p><strong>Sample answer:</strong> Parent and child share read-only mappings to the same frames; on a write, the kernel copies the page and updates the writer’s mapping to a private frame.</p>
+      </details>
+
+      <details>
+        <summary>5) Why might large pages speed up a workload?</summary>
+        <p><strong>Sample answer:</strong> Fewer TLB entries are needed to cover the same memory (larger TLB reach), reducing misses and translation overhead; trade-off is higher internal fragmentation.</p>
+      </details>
+
+      <details>
+        <summary>6) Name two kernel allocation strategies and a key property of each.</summary>
+        <p><strong>Sample answer:</strong> Buddy — fast coalescing but rounding up sizes; Slab — object caches with good locality and low per-alloc overhead.</p>
+      </details>
+
+      <details>
+        <summary>7) Apply: A program maps a file with <code>mmap()</code> and reads it sequentially. Why can this be faster than <code>read()</code> loops?</summary>
+        <p><strong>Sample answer:</strong> Page cache and fault-driven I/O remove copies, leverage readahead, and allow zero-copy paths; fewer syscalls and better locality.</p>
+      </details>
+    </section>
+
+    <section class="section">
+      <h2 id="recap">Recap & Next Steps</h2>
+      <ul>
+        <li>Virtual memory decouples program addresses from physical RAM, enabling isolation and sharing.</li>
+        <li>Paging, TLBs, and faults underpin performance and protection.</li>
+        <li>Allocators balance speed and fragmentation; <code>mmap</code> and <code>malloc</code> interplay to serve dynamic requests.</li>
+      </ul>
+      <p><strong>Up next:</strong> Chapter 4 explores <em>file systems</em>—the abstractions, on-disk structures, and reliability techniques that keep data organized and safe.</p>
+    </section>
+
+    <nav class="next-prev">
+      <a href="chapters/ch02.html" rel="prev">Previous: Processes & Threads</a>
+      <a href="chapters/ch04.html" rel="next">Next: File Systems & Storage</a>
+    </nav>
+
+    <!--
+    CHECKLIST
+    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for page location)
+    - [x] <base> present & correct
+    - [x] Canonical nav verbatim; active link correct
+    - [x] Pager prev/next valid (ch02 ↔ ch04)
+    - [x] Sections meet Depth minima
+    - [x] ≥8 glossary terms via <abbr>; ≥1 figure
+    - [x] Practice 3–5 with criteria; Mastery 5–7 with answers
+    - [x] Asset path ../assets/memory-virtual-paging.svg
+    -->
+  </main>
+
+  <footer class="site-footer container">
+    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+  </footer>
+</body>
+</html>

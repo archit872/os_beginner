@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Glossary — Operating Systems Beginner</title>
+  <meta name="description" content="Alphabetical glossary of core operating system terms with plain definitions, formal descriptions, and concrete examples." />
+  <meta property="og:title" content="Glossary — Operating Systems Beginner" />
+  <meta property="og:description" content="Plain + formal definitions with examples to solidify OS vocabulary and mental models." />
+  <base href="../">
+  <link rel="stylesheet" href="styles/theme.css" />
+  <script src="scripts/app.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <!-- Canonical Nav (verbatim) -->
+  <nav class="app-nav">
+    <div class="inner container">
+      <div class="brand">OS Beginner</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
+      <div class="menu">
+        <a href="index.html">Home</a>
+        <a href="chapters/ch09.html">Chapters</a>
+        <a href="chapters/appendix.html">Appendix</a>
+        <a href="chapters/glossary.html" aria-current="page">Glossary</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main" class="container">
+    <header class="page-hero fade-in">
+      <div class="meta">
+        <span class="badge badge-primary">Glossary</span>
+        <span class="muted">Definitions & Examples</span>
+      </div>
+      <h1>Glossary</h1>
+      <p class="abstract">Each entry lists a <strong>Plain</strong> definition, a <strong>Formal</strong> description, a common <strong>Pitfall</strong>, and a short <strong>Example</strong>.</p>
+    </header>
+
+    <section class="section">
+      <h2>A–C</h2>
+      <dl class="glossary">
+        <dt><a id="abstraction"></a>Abstraction</dt>
+        <dd><strong>Plain:</strong> A simplified interface hiding complexity. <strong>Formal:</strong> A mapping from complex hardware or protocols to stable APIs. <strong>Pitfall:</strong> Assuming no overhead. <strong>Example:</strong> Files abstract disk blocks.</dd>
+
+        <dt><a id="address-space"></a>Address Space</dt>
+        <dd><strong>Plain:</strong> The range of addresses a program can use. <strong>Formal:</strong> A process’s virtual addresses mapped to physical frames. <strong>Pitfall:</strong> Thinking addresses are global. <strong>Example:</strong> 0x400000 may map to different frames in two processes.</dd>
+
+        <dt><a id="asid"></a>ASID</dt>
+        <dd><strong>Plain:</strong> Tag for address-space entries. <strong>Formal:</strong> Address Space Identifier used by some CPUs to avoid TLB flushes on context switch. <strong>Pitfall:</strong> Confusing with PID. <strong>Example:</strong> TLB entries stay valid across switches with ASIDs.</dd>
+
+        <dt><a id="aslr"></a>ASLR</dt>
+        <dd><strong>Plain:</strong> Randomizes memory layout. <strong>Formal:</strong> Address Space Layout Randomization thwarts exploitation by varying base addresses. <strong>Pitfall:</strong> Expecting stable pointers across runs. <strong>Example:</strong> <code>malloc()</code> returns different regions each launch.</dd>
+
+        <dt><a id="blocking"></a>Blocking</dt>
+        <dd><strong>Plain:</strong> Waiting until a resource is ready. <strong>Formal:</strong> Thread is descheduled pending an event (I/O, lock). <strong>Pitfall:</strong> Blocking while holding locks. <strong>Example:</strong> <code>read()</code> on a socket with no data.</dd>
+
+        <dt><a id="buffer-cache"></a>Buffer Cache / Page Cache</dt>
+        <dd><strong>Plain:</strong> RAM that holds file data. <strong>Formal:</strong> Kernel-managed cache that serves reads/writes and batches I/O. <strong>Pitfall:</strong> Assuming cache implies durability. <strong>Example:</strong> Second read of a big file is faster.</dd>
+
+        <dt><a id="condition-variable"></a>Condition Variable</dt>
+        <dd><strong>Plain:</strong> “Wait until a thing is true.” <strong>Formal:</strong> A sync primitive used with a mutex to sleep until a predicate holds. <strong>Pitfall:</strong> Using <em>if</em> instead of <em>while</em>. <strong>Example:</strong> Consumers wait for items to appear in a queue.</dd>
+
+        <dt><a id="container"></a>Container</dt>
+        <dd><strong>Plain:</strong> Isolated app environment sharing the host kernel. <strong>Formal:</strong> OS-level virtualization (namespaces, cgroups). <strong>Pitfall:</strong> Treating as a VM. <strong>Example:</strong> A Dockerized web server.</dd>
+
+        <dt><a id="context-switch"></a>Context Switch</dt>
+        <dd><strong>Plain:</strong> CPU stops one thread and runs another. <strong>Formal:</strong> Save/restore registers, possibly switch page tables, update scheduler state. <strong>Pitfall:</strong> Ignoring TLB effects. <strong>Example:</strong> Timer preemption in Round-Robin.</dd>
+
+        <dt><a id="copy-on-write"></a>Copy-on-Write (COW)</dt>
+        <dd><strong>Plain:</strong> Don’t copy until someone writes. <strong>Formal:</strong> Shared mapping becomes private upon first write via page faults. <strong>Pitfall:</strong> Assuming deep copies after <code>fork()</code>. <strong>Example:</strong> Parent/child share pages until write.</dd>
+      </dl>
+    </section>
+
+    <section class="section">
+      <h2>D–J</h2>
+      <dl class="glossary">
+        <dt><a id="deadlock"></a>Deadlock</dt>
+        <dd><strong>Plain:</strong> Everyone waits forever. <strong>Formal:</strong> Cycle in the wait-for graph with mutual exclusion, hold-and-wait, no preemption, circular wait. <strong>Pitfall:</strong> Nested locks without ordering. <strong>Example:</strong> A holds X, waits for Y; B holds Y, waits for X.</dd>
+
+        <dt><a id="device-driver"></a>Device Driver</dt>
+        <dd><strong>Plain:</strong> Code that teaches the OS to talk to hardware. <strong>Formal:</strong> Kernel (or user) module implementing device-specific control paths and ISRs. <strong>Pitfall:</strong> Doing heavy work in the ISR. <strong>Example:</strong> NVMe driver submitting queues to a controller.</dd>
+
+        <dt><a id="dma"></a>DMA</dt>
+        <dd><strong>Plain:</strong> Devices copy directly to RAM. <strong>Formal:</strong> Direct Memory Access offloads data movement from the CPU. <strong>Pitfall:</strong> Not syncing caches / IOMMU mappings. <strong>Example:</strong> NIC DMA-fills receive buffers.</dd>
+
+        <dt><a id="directory"></a>Directory</dt>
+        <dd><strong>Plain:</strong> A folder of names. <strong>Formal:</strong> A mapping of names to inode numbers. <strong>Pitfall:</strong> Equating name with identity. <strong>Example:</strong> Two names (hard links) to the same inode.</dd>
+
+        <dt><a id="fsync"></a>fsync</dt>
+        <dd><strong>Plain:</strong> Force data to disk. <strong>Formal:</strong> System call to flush dirty blocks for an FD to stable storage. <strong>Pitfall:</strong> Forgetting to call before “commit.” <strong>Example:</strong> Database log commit.</dd>
+
+        <dt><a id="hypervisor"></a>Hypervisor</dt>
+        <dd><strong>Plain:</strong> Software that runs VMs. <strong>Formal:</strong> VMM that multiplexes hardware among guest kernels. <strong>Pitfall:</strong> Confusing with containers. <strong>Example:</strong> KVM, VMware ESXi.</dd>
+
+        <dt><a id="inode"></a>Inode</dt>
+        <dd><strong>Plain:</strong> A file’s metadata card. <strong>Formal:</strong> Structure with owner, mode, size, timestamps, and block/extents. <strong>Pitfall:</strong> Thinking rename changes identity. <strong>Example:</strong> Hard links share an inode.</dd>
+
+        <dt><a id="interrupt"></a>Interrupt</dt>
+        <dd><strong>Plain:</strong> Hardware says “look now.” <strong>Formal:</strong> Asynchronous signal that transfers control to an ISR. <strong>Pitfall:</strong> Long ISRs blocking others. <strong>Example:</strong> NIC packet arrival IRQ.</dd>
+
+        <dt><a id="ioctl"></a>ioctl</dt>
+        <dd><strong>Plain:</strong> Special device commands. <strong>Formal:</strong> Control operations beyond read/write. <strong>Pitfall:</strong> Overusing when higher-level APIs exist. <strong>Example:</strong> Terminal mode changes.</dd>
+
+        <dt><a id="journal"></a>Journaling</dt>
+        <dd><strong>Plain:</strong> Write intent before applying. <strong>Formal:</strong> Write-ahead logging for filesystem metadata/data. <strong>Pitfall:</strong> Assuming it logs all data (mode-dependent). <strong>Example:</strong> ext4 ordered mode.</dd>
+      </dl>
+    </section>
+
+    <section class="section">
+      <h2>K–R</h2>
+      <dl class="glossary">
+        <dt><a id="kernel"></a>Kernel</dt>
+        <dd><strong>Plain:</strong> The OS’s privileged core. <strong>Formal:</strong> Supervisor-mode code implementing processes, memory, I/O, and protection. <strong>Pitfall:</strong> Confusing GUI with kernel. <strong>Example:</strong> Linux, XNU, NT kernels.</dd>
+
+        <dt><a id="mmap"></a>mmap</dt>
+        <dd><strong>Plain:</strong> Map files as memory. <strong>Formal:</strong> Creates virtual mappings to file-backed or anonymous pages. <strong>Pitfall:</strong> Forgetting coherency between writers/readers. <strong>Example:</strong> Zero-copy file reads.</dd>
+
+        <dt><a id="mmu"></a>MMU</dt>
+        <dd><strong>Plain:</strong> The address translator. <strong>Formal:</strong> Memory Management Unit that walks page tables and enforces permissions. <strong>Pitfall:</strong> Ignoring TLB misses. <strong>Example:</strong> x86-64 paging hardware.</dd>
+
+        <dt><a id="mutex"></a>Mutex</dt>
+        <dd><strong>Plain:</strong> A lock for a critical section. <strong>Formal:</strong> Provides mutual exclusion with queueing/blocking. <strong>Pitfall:</strong> Holding during I/O. <strong>Example:</strong> Guarding a shared vector.</dd>
+
+        <dt><a id="page"></a>Page / Frame</dt>
+        <dd><strong>Plain:</strong> Fixed-size chunks of memory. <strong>Formal:</strong> Virtual pages map to physical frames via page tables. <strong>Pitfall:</strong> Confusing internal/external fragmentation. <strong>Example:</strong> 4 KiB page, 2 MiB huge page.</dd>
+
+        <dt><a id="page-fault"></a>Page Fault</dt>
+        <dd><strong>Plain:</strong> Access to a missing/forbidden page. <strong>Formal:</strong> Trap that lets the kernel map, load, or kill. <strong>Pitfall:</strong> Treating segfaults as “random.” <strong>Example:</strong> Stack guard-page hit.</dd>
+
+        <dt><a id="pid"></a>PID</dt>
+        <dd><strong>Plain:</strong> A process’s ID number. <strong>Formal:</strong> Unique identifier for kernel-managed process objects. <strong>Pitfall:</strong> Reuse across time. <strong>Example:</strong> <code>kill -TERM &lt;pid&gt;</code>.</dd>
+
+        <dt><a id="pipe"></a>Pipe</dt>
+        <dd><strong>Plain:</strong> One-way byte tunnel. <strong>Formal:</strong> Kernel buffer with read/write ends for IPC. <strong>Pitfall:</strong> Not closing writers → no EOF. <strong>Example:</strong> <code>cmd1 | cmd2</code>.</dd>
+
+        <dt><a id="preemption"></a>Preemption</dt>
+        <dd><strong>Plain:</strong> Kernel interrupts a thread to run another. <strong>Formal:</strong> Scheduler-driven context switch on timer/priority. <strong>Pitfall:</strong> Assuming long uninterruptible CPU bursts. <strong>Example:</strong> RR quantum expiry.</dd>
+
+        <dt><a id="rwlock"></a>Reader–Writer Lock</dt>
+        <dd><strong>Plain:</strong> Many readers or one writer. <strong>Formal:</strong> Synchronization primitive with shared/exclusive modes. <strong>Pitfall:</strong> Writer starvation. <strong>Example:</strong> Protecting read-mostly maps.</dd>
+
+        <dt><a id="race"></a>Race Condition</dt>
+        <dd><strong>Plain:</strong> Outcome depends on timing. <strong>Formal:</strong> Non-serializable interleavings of shared-state operations. <strong>Pitfall:</strong> “Print debugging fixed it.” <strong>Example:</strong> Lost updates on a counter.</dd>
+      </dl>
+    </section>
+
+    <section class="section">
+      <h2>S–Z</h2>
+      <dl class="glossary">
+        <dt><a id="scheduler"></a>Scheduler</dt>
+        <dd><strong>Plain:</strong> Chooses who runs next. <strong>Formal:</strong> Policy + mechanism mapping runnable threads to CPUs. <strong>Pitfall:</strong> Ignoring latency vs. throughput. <strong>Example:</strong> RR, MLFQ.</dd>
+
+        <dt><a id="segmentation"></a>Segmentation</dt>
+        <dd><strong>Plain:</strong> Variable-sized memory regions. <strong>Formal:</strong> Logical segments with base/limit; risk external fragmentation. <strong>Pitfall:</strong> Confusing with paging. <strong>Example:</strong> x86 legacy segments.</dd>
+
+        <dt><a id="semaphore"></a>Semaphore</dt>
+        <dd><strong>Plain:</strong> Counter that gates entry. <strong>Formal:</strong> P/V operations decrement/increment with blocking on zero. <strong>Pitfall:</strong> Misusing for ownership. <strong>Example:</strong> Bounded buffer slots.</dd>
+
+        <dt><a id="socket"></a>Socket</dt>
+        <dd><strong>Plain:</strong> Network file descriptor. <strong>Formal:</strong> Endpoint for inter-process/network communication with protocol semantics. <strong>Pitfall:</strong> Assuming ordered/complete delivery without checking. <strong>Example:</strong> TCP stream read loops.</dd>
+
+        <dt><a id="starvation"></a>Starvation</dt>
+        <dd><strong>Plain:</strong> A thread never makes progress. <strong>Formal:</strong> Scheduling/policy prevents service despite liveness elsewhere. <strong>Pitfall:</strong> Reader-priority RW locks. <strong>Example:</strong> Low-priority task never runs.</dd>
+
+        <dt><a id="syscall"></a>System Call</dt>
+        <dd><strong>Plain:</strong> Program asks the kernel to help. <strong>Formal:</strong> Controlled entry to privileged services via ABI. <strong>Pitfall:</strong> Not checking return values. <strong>Example:</strong> <code>open</code>, <code>read</code>, <code>write</code>.</dd>
+
+        <dt><a id="thread"></a>Thread</dt>
+        <dd><strong>Plain:</strong> A unit the scheduler runs. <strong>Formal:</strong> Execution context with registers and stack sharing the process’s address space. <strong>Pitfall:</strong> Treating as a process. <strong>Example:</strong> Web server worker threads.</dd>
+
+        <dt><a id="tlb"></a>TLB</dt>
+        <dd><strong>Plain:</strong> Cache of address translations. <strong>Formal:</strong> Translation Lookaside Buffer storing VA→PA mappings. <strong>Pitfall:</strong> Ignoring reach and miss penalties. <strong>Example:</strong> Large pages increase reach.</dd>
+
+        <dt><a id="trap"></a>Trap</dt>
+        <dd><strong>Plain:</strong> CPU exception into the kernel. <strong>Formal:</strong> Synchronous control transfer for faults or syscalls. <strong>Pitfall:</strong> Confusing with interrupts. <strong>Example:</strong> Divide-by-zero, <code>int 0x80</code>.</dd>
+
+        <dt><a id="uid"></a>UID/GID</dt>
+        <dd><strong>Plain:</strong> Identity and group for permissions. <strong>Formal:</strong> Security principals governing access checks. <strong>Pitfall:</strong> Running everything as root. <strong>Example:</strong> File mode checks on open.</dd>
+
+        <dt><a id="vm"></a>Virtual Machine</dt>
+        <dd><strong>Plain:</strong> OS inside an OS. <strong>Formal:</strong> Guest kernel runs on virtual hardware provided by a hypervisor. <strong>Pitfall:</strong> Equating with containers. <strong>Example:</strong> Ubuntu VM on a Mac.</dd>
+      </dl>
+    </section>
+
+    <nav class="next-prev">
+      <a href="chapters/appendix.html" rel="prev">Previous: Appendix</a>
+      <span></span>
+    </nav>
+
+    <!--
+    CHECKLIST
+    - [x] /styles/theme.css + /scripts/app.js linked (correct for /chapters/)
+    - [x] <base> present & correct
+    - [x] Canonical nav verbatim; active link correct
+    - [x] Pager: only prev (glossary is last)
+    - [x] Alphabetical terms; each includes plain, formal, pitfall, example
+    - [x] All links relative; no external deps
+    -->
+  </main>
+
+  <footer class="site-footer container">
+    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+  </footer>
+</body>
+</html>

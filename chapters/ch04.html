@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ch04 — File Systems & Storage</title>
+  <meta name="description" content="Files and directories, the POSIX file interface, on-disk structures like inodes and directories, and reliability basics such as journaling and write ordering." />
+  <meta property="og:title" content="Ch04 — File Systems & Storage" />
+  <meta property="og:description" content="Understand the file abstraction, how the OS organizes data on storage devices, and how reliability mechanisms like journaling work." />
+  <base href="../">
+  <link rel="stylesheet" href="styles/theme.css" />
+  <script src="scripts/app.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <!-- Canonical Nav (verbatim structure) -->
+  <nav class="app-nav">
+    <div class="inner container">
+      <div class="brand">OS Beginner</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
+      <div class="menu">
+        <a href="index.html">Home</a>
+        <a href="chapters/ch04.html" aria-current="page">Chapters</a>
+        <a href="chapters/appendix.html">Appendix</a>
+        <a href="chapters/glossary.html">Glossary</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main" class="container">
+    <header class="page-hero fade-in">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 4</span>
+        <span class="muted">Persistence</span>
+      </div>
+      <h1>File Systems & Storage</h1>
+      <p class="abstract">
+        Files are the OS’s core <abbr title="Abstraction: a simplified interface hiding complexity">abstraction</abbr> for persistent data. This chapter explains files and directories, the POSIX interface (<code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>), on-disk structures such as <abbr title="Inode: metadata record describing a file">inodes</abbr> and directory entries, and reliability mechanisms like <abbr title="Journaling: write-ahead recording of changes to ensure recoverability">journaling</abbr>. We also connect these ideas to real devices (HDDs, SSDs, NVMe) and discuss performance and consistency trade-offs.
+      </p>
+    </header>
+
+    <figure>
+      <img src="../assets/fs-inode.svg" alt="Diagram of a file system inode pointing to direct and indirect blocks, with a directory entry mapping names to inode numbers" />
+      <figcaption>
+        The classic inode model: a directory maps <em>names → inode numbers</em>. Each inode stores metadata and pointers to data blocks (direct/indirect). Files are referenced by inode number; multiple names (hard links) can point to the same inode.
+      </figcaption>
+    </figure>
+
+    <section class="section">
+      <h2 id="4-1">4.1 Files and Directories</h2>
+      <p>
+        <strong>Plain:</strong> A <em>file</em> is a sequence of bytes with a name and metadata (size, timestamps, permissions). A <em>directory</em> is a special file that lists names and pointers to files or subdirectories.
+      </p>
+      <p>
+        <strong>Formal:</strong> Most Unix-like systems implement a namespace rooted at <code>/</code>. A directory contains <abbr title="Directory Entry: mapping of a name to an inode number">dirents</abbr>; lookups follow path components by walking directories. File identity is the <abbr title="Inode number uniquely identifies a file within a filesystem">inode number</abbr>; names are references. Deleting a name (unlink) decrements the <abbr title="Link Count: number of directory entries pointing to an inode">link count</abbr>; the file’s storage is reclaimed when the count reaches zero and no process holds the file open.
+      </p>
+      <div class="callout warn">
+        <strong>Pitfall:</strong> Assuming the name <em>is</em> the file. Names are handles in directories. A process can continue reading a deleted (unlinked) file because the kernel keeps the inode alive until the last open handle closes.
+      </div>
+      <p>
+        <strong>Example:</strong> Logs rotated via <code>mv app.log app.log.1</code> then <code>kill -HUP</code> often keep the old file readable by the logger until it closes; the new name points to a fresh inode.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="4-2">4.2 File System Interfaces (open, read, write)</h2>
+      <p>
+        Applications interact with files through <abbr title="System Call: controlled entry to kernel for a service">system calls</abbr>. The OS returns a <abbr title="File Descriptor: small integer index into a per-process table of open files">file descriptor</abbr> from <code>open()</code>, and the process issues <code>read()</code>, <code>write()</code>, <code>pread()</code>, <code>pwrite()</code>, and <code>close()</code>. Options like <code>O_CREAT</code>, <code>O_TRUNC</code>, <code>O_APPEND</code>, and <code>O_SYNC</code> tailor behavior (creation, truncation, append-only, synchronous-writes).
+      </p>
+      <p>
+        The kernel maintains a <abbr title="Page Cache: RAM-resident cache of file data">page cache</abbr> for recently accessed file blocks to amortize I/O costs. Reads typically hit the cache; writes land in cache and are flushed later, unless requested otherwise (e.g., <code>fsync()</code>, <code>fdatasync()</code>, <code>O_SYNC</code>).
+      </p>
+      <div class="callout info">
+        <strong>Analogy:</strong> The page cache is like a restaurant’s <em>pass</em>: dishes (data) wait under heat lamps (RAM). Servers (applications) fetch quickly without going back to the kitchen (disk) every time; periodic runs send the backlog to tables (storage).
+      </div>
+      <p>
+        <strong>Compare & Contrast:</strong> <em><code>read()</code> vs. memory-mapped I/O (<code>mmap()</code>).</em> <code>read()</code> copies data from kernel to user space explicitly. <code>mmap()</code> maps file pages into a process address space, enabling zero-copy reads and demand paging. Mmap can yield better locality and fewer syscalls but needs careful synchronization across writers.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="4-3">4.3 Disk Structures and Inodes</h2>
+      <p>
+        A typical on-disk layout includes a <abbr title="Superblock: filesystem-wide metadata like size, features, and root inode">superblock</abbr>, free-space maps, inode tables, and data block regions. The inode stores ownership (<abbr title="User Identifier">UID</abbr>, <abbr title="Group Identifier">GID</abbr>), mode bits, timestamps (<abbr title="Access, Change, Modification">atime/ctime/mtime</abbr>), size, and block pointers. To scale to large files, filesystems use <em>extent</em> descriptors (run-length encoded ranges) or multi-level indirect blocks.
+      </p>
+      <p>
+        Directories are often implemented as B-tree variants or hashed structures for fast lookups. Block sizes (4–64&nbsp;KiB) trade off metadata overhead and random I/O efficiency; larger blocks improve sequential throughput but can waste space for many tiny files.
+      </p>
+      <div class="callout">
+        <p><strong>Trade-off:</strong> <em>Small metadata vs. big extents.</em> Fine-grained block mapping improves small-file packing but increases seeky metadata updates. Extents reduce metadata and speed sequential I/O but can fragment under frequent edits to the middle of files.</p>
+      </div>
+      <p class="callout danger">
+        <strong>Risk:</strong> Power loss mid-update can leave metadata inconsistent. Without protective measures (journaling, copy-on-write), recovery requires slow, best-effort scans (<abbr title="Filesystem Check">fsck</abbr>) that may lose recent changes.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 id="4-4">4.4 Journaling and Reliability (intro)</h2>
+      <p>
+        <em>Journaling</em> is <abbr title="Write-Ahead Logging: record intent before applying">write-ahead logging</abbr> for filesystem metadata (and sometimes data). The kernel records a transaction describing intended changes in a dedicated journal area, flushes it to stable storage, then applies the changes. After a crash, replaying committed journal entries repairs the tree quickly and safely.
+      </p>
+      <p>
+        Modes vary: <em>metadata-only</em> journaling protects directory structures and inodes; <em>data-journaling</em> writes file content to the journal as well (safer but slower). Some filesystems use <abbr title="Copy-on-Write: writes go to new locations and metadata is atomically updated">copy-on-write</abbr> (CoW) for both data and metadata, creating snapshots and avoiding in-place updates.
+      </p>
+      <p>
+        Storage devices also matter. HDDs incur seek latency; SSDs prefer large, aligned writes to reduce <abbr title="Write Amplification: extra internal writes due to erase-block characteristics">write amplification</abbr>. NVMe devices expose deep queues for parallel I/O. Filesystems and I/O schedulers cooperate to batch and align writes, and barriers (<abbr title="Forced Unit Access and cache flush commands ensure ordering">FUA/flush</abbr>) enforce ordering when durability is required.
+      </p>
+      <div class="callout success">
+        <p><strong>Case Study (~180 words):</strong> A database writes a small log record and then appends to a table. With metadata-only journaling, the filename and length updates are protected, but the table’s <em>data</em> may sit in cache. If the system crashes, the journal replays and directories are consistent, yet the last row might be missing. To tighten guarantees, the DB issues <code>fsync()</code> on the log (ensuring redo information is durable), then writes the table update and <code>fsync()</code> again. On SSD, grouping updates improves throughput; on HDD, sequential log writes minimize seeks. With a CoW filesystem, the update writes to new extents; metadata is atomically flipped to point to them, yielding crash-consistent snapshots. The trade-off: more metadata traffic and potential space overhead. In both designs, explicit <code>fsync()</code> calls mark transaction boundaries so the application’s notion of durability aligns with the filesystem’s write-back behavior.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 id="resources">Resources & Further Reading</h2>
+      <div class="resource-list">
+        <div class="item">
+          <div>
+            <a class="external" href="https://man7.org/linux/man-pages/man2/open.2.html" target="_blank"><code>open(2)</code>, <code>read(2)</code>, <code>write(2)</code>, <code>fsync(2)</code></a>
+            <div class="meta">Authoritative system-call semantics for POSIX file I/O and durability.</div>
+          </div>
+          <span class="badge">Docs</span>
+        </div>
+        <div class="item">
+          <div>
+            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">OSTEP — File Systems</a>
+            <div class="meta">Clear walkthroughs of inodes, allocation, caching, and journaling.</div>
+          </div>
+          <span class="badge">Open</span>
+        </div>
+        <div class="item">
+          <div>
+            <a class="external" href="https://www.kernel.org/doc/Documentation/filesystems/" target="_blank">Linux Filesystems Documentation</a>
+            <div class="meta">Background on ext-like designs, VFS, and journaling modes.</div>
+          </div>
+          <span class="badge">Guide</span>
+        </div>
+        <div class="item">
+          <div>
+            <a class="external" href="https://man7.org/linux/man-pages/man5/proc.5.html" target="_blank"><code>/proc</code> filesystem</a>
+            <div class="meta">Introspection interface for processes, memory, and kernel parameters.</div>
+          </div>
+          <span class="badge">Docs</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 id="practice">Practice Tasks</h2>
+      <div class="practice">
+        <div class="title">Hands-on <span class="badge">~60–90 min</span></div>
+        <ol>
+          <li><strong>File I/O Basics (15–25 min):</strong> Write a short program that opens a text file, writes lines, calls <code>fsync()</code>, then appends more without syncing. Reboot or simulate a crash in a VM. <em>Success:</em> You can explain which lines survived and why.</li>
+          <li><strong>Directory Walk (10–15 min):</strong> Use a script to walk a tree and record file sizes and link counts. Find at least one file with a link count &gt; 1 (a hard link). <em>Success:</em> You can show paths that refer to the same inode.</li>
+          <li><strong>Page Cache Probe (15–20 min):</strong> Read a large file twice, timing both runs. Drop caches (root, safe environment) or read a different file to evict. <em>Success:</em> The second read is faster due to the page cache; you can measure the effect.</li>
+          <li><strong><code>/proc</code> Explorer (10–15 min):</strong> Inspect <code>/proc/mounts</code> and <code>/proc/filesystems</code>. Identify your root FS, its options (e.g., <code>noatime</code>), and journaling mode if available. <em>Success:</em> A short note connecting mount options to behavior.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section mastery">
+      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
+
+      <details>
+        <summary>1) Define an <em>inode</em> and list three fields it typically contains.</summary>
+        <p><strong>Sample answer:</strong> Metadata record for a file; fields include owner (UID/GID), mode/permissions, size, timestamps, and block/extent pointers.</p>
+      </details>
+
+      <details>
+        <summary>2) Explain the difference between a <em>name</em> and a <em>file</em> in a Unix-like filesystem.</summary>
+        <p><strong>Sample answer:</strong> A name is a directory entry pointing to an inode. The file is the inode + data; multiple names (hard links) can reference the same file.</p>
+      </details>
+
+      <details>
+        <summary>3) When should an application call <code>fsync()</code> or use <code>O_SYNC</code>?</summary>
+        <p><strong>Sample answer:</strong> When it needs durability boundaries (e.g., after commit records) so cached writes are forced to stable storage in a known order.</p>
+      </details>
+
+      <details>
+        <summary>4) Contrast <em>metadata-only journaling</em> and <em>data journaling</em>.</summary>
+        <p><strong>Sample answer:</strong> Metadata-only journals directory/inode updates for fast recovery; data may still be in cache. Data journaling also logs file contents—safer but slower.</p>
+      </details>
+
+      <details>
+        <summary>5) Why might <em>memory-mapped I/O</em> outperform <code>read()</code> in some workloads?</summary>
+        <p><strong>Sample answer:</strong> Fewer copies and syscalls; demand paging and readahead leverage the page cache effectively; better spatial locality.</p>
+      </details>
+
+      <details>
+        <summary>6) Apply: How can SSD characteristics influence filesystem design?</summary>
+        <p><strong>Sample answer:</strong> Favor sequential, aligned writes; use journaling/CoW to batch updates; respect erase-block sizes to reduce write amplification.</p>
+      </details>
+
+      <details>
+        <summary>7) Evaluate: What are the downsides of large block sizes?</summary>
+        <p><strong>Sample answer:</strong> Wasted space for many small files and potentially more I/O for tiny random writes; but better throughput for large sequential reads.</p>
+      </details>
+    </section>
+
+    <section class="section">
+      <h2 id="recap">Recap & Next Steps</h2>
+      <ul>
+        <li>Files are byte sequences named by directory entries; identity is the inode number.</li>
+        <li>The kernel’s page cache accelerates reads/writes; durability needs explicit sync.</li>
+        <li>On-disk structures (superblock, inodes, directories) organize metadata and data.</li>
+        <li>Journaling and CoW improve crash recovery; device characteristics shape performance.</li>
+      </ul>
+      <p><strong>Up next:</strong> Chapter 5 examines <em>Input/Output & Device Management</em> — devices, interrupts, buffering, caches, and how drivers connect hardware to the OS.</p>
+    </section>
+
+    <nav class="next-prev">
+      <a href="chapters/ch03.html" rel="prev">Previous: Memory Management Basics</a>
+      <a href="chapters/ch05.html" rel="next">Next: Input/Output & Device Management</a>
+    </nav>
+
+    <!--
+    CHECKLIST
+    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for page location)
+    - [x] <base> present & correct
+    - [x] Canonical nav verbatim; active link correct
+    - [x] Pager prev/next valid (ch03 ↔ ch05)
+    - [x] Sections meet Depth minima
+    - [x] ≥8 glossary terms via <abbr>; ≥1 figure
+    - [x] Practice 3–5 with criteria; Mastery 5–7 with answers
+    - [x] Asset path ../assets/fs-inode.svg
+    -->
+  </main>
+
+  <footer class="site-footer container">
+    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+  </footer>
+</body>
+</html>
