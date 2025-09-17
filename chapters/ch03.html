@@ -28,17 +28,21 @@
     </div>
   </nav>
 
-  <main id="main" class="container">
+  <main id="main">
     <header class="page-hero fade-in">
-      <div class="meta">
-        <span class="badge badge-primary">Chapter 3</span>
-        <span class="muted">Memory</span>
+      <div class="container">
+        <div class="meta">
+          <span class="badge badge-primary">Chapter 3</span>
+          <span class="muted">Memory</span>
+        </div>
+        <h1>Memory Management Basics</h1>
+        <p class="abstract">
+          Programs reference <em>addresses</em>, but the hardware only knows about <abbr title="Physical Address: an index into real RAM chips">physical addresses</abbr>. The OS, with help from the <abbr title="Memory Management Unit — translates virtual to physical addresses">MMU</abbr>, creates a per-process <abbr title="Virtual Address Space: illusion of contiguous memory">virtual address space</abbr> that simplifies programming, isolates faults, and enables efficient sharing. In this chapter you’ll learn the foundations: paging, simple allocation strategies, and how calls like <code>malloc()</code> turn into pages in RAM.
+        </p>
       </div>
-      <h1>Memory Management Basics</h1>
-      <p class="abstract">
-        Programs reference <em>addresses</em>, but the hardware only knows about <abbr title="Physical Address: an index into real RAM chips">physical addresses</abbr>. The OS, with help from the <abbr title="Memory Management Unit — translates virtual to physical addresses">MMU</abbr>, creates a per-process <abbr title="Virtual Address Space: illusion of contiguous memory">virtual address space</abbr> that simplifies programming, isolates faults, and enables efficient sharing. In this chapter you’ll learn the foundations: paging, simple allocation strategies, and how calls like <code>malloc()</code> turn into pages in RAM.
-      </p>
     </header>
+
+    <div class="container">
 
     <figure>
       <img src="../assets/memory-virtual-paging.svg" alt="Diagram showing a process's virtual pages mapping through page tables to physical frames, with some pages unmapped causing page faults" />
@@ -245,6 +249,7 @@
     - [x] Practice 3–5 with criteria; Mastery 5–7 with answers
     - [x] Asset path ../assets/memory-virtual-paging.svg
     -->
+    </div>
   </main>
 
   <footer class="site-footer container">

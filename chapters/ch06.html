@@ -28,17 +28,21 @@
     </div>
   </nav>
 
-  <main id="main" class="container">
+  <main id="main">
     <header class="page-hero fade-in">
-      <div class="meta">
-        <span class="badge badge-primary">Chapter 6</span>
-        <span class="muted">Concurrency</span>
+      <div class="container">
+        <div class="meta">
+          <span class="badge badge-primary">Chapter 6</span>
+          <span class="muted">Concurrency</span>
+        </div>
+        <h1>Concurrency & Synchronization Fundamentals</h1>
+        <p class="abstract">
+          Modern systems run many activities at once: <abbr title="Threads: schedulable execution contexts within a process">threads</abbr> on multiple cores, <abbr title="Interrupt: asynchronous hardware signal">interrupts</abbr>, and background services. Concurrency introduces <abbr title="Race condition: incorrect behavior caused by timing-dependent interleavings">race conditions</abbr> when shared state is accessed without coordination. This chapter builds the core vocabulary—<abbr title="Critical section: code region that accesses shared state and must not be executed by more than one thread simultaneously">critical sections</abbr>, <abbr title="Mutual exclusion (mutex): a lock that allows only one thread into a critical section">mutexes</abbr>, <abbr title="Semaphore: counter-based synchronization primitive used for mutual exclusion or resource counting">semaphores</abbr>, <abbr title="Condition variable: primitive used to wait for a condition while releasing a mutex">condition variables</abbr>—and shows how the OS and libraries help you write correct, performant parallel code.
+        </p>
       </div>
-      <h1>Concurrency & Synchronization Fundamentals</h1>
-      <p class="abstract">
-        Modern systems run many activities at once: <abbr title="Threads: schedulable execution contexts within a process">threads</abbr> on multiple cores, <abbr title="Interrupt: asynchronous hardware signal">interrupts</abbr>, and background services. Concurrency introduces <abbr title="Race condition: incorrect behavior caused by timing-dependent interleavings">race conditions</abbr> when shared state is accessed without coordination. This chapter builds the core vocabulary—<abbr title="Critical section: code region that accesses shared state and must not be executed by more than one thread simultaneously">critical sections</abbr>, <abbr title="Mutual exclusion (mutex): a lock that allows only one thread into a critical section">mutexes</abbr>, <abbr title="Semaphore: counter-based synchronization primitive used for mutual exclusion or resource counting">semaphores</abbr>, <abbr title="Condition variable: primitive used to wait for a condition while releasing a mutex">condition variables</abbr>—and shows how the OS and libraries help you write correct, performant parallel code.
-      </p>
     </header>
+
+    <div class="container">
 
     <figure>
       <img src="../assets/concurrency-locks.svg" alt="Diagram of two threads attempting to enter a critical section protected by a mutex, showing lock acquisition, wait queue, and release path" />
@@ -264,6 +268,7 @@
     - [x] ≥8 glossary terms via <abbr>; ≥1 figure
     - [x] Asset ../assets/concurrency-locks.svg
     -->
+    </div>
   </main>
 
   <footer class="site-footer container">

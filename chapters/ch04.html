@@ -28,17 +28,21 @@
     </div>
   </nav>
 
-  <main id="main" class="container">
+  <main id="main">
     <header class="page-hero fade-in">
-      <div class="meta">
-        <span class="badge badge-primary">Chapter 4</span>
-        <span class="muted">Persistence</span>
+      <div class="container">
+        <div class="meta">
+          <span class="badge badge-primary">Chapter 4</span>
+          <span class="muted">Persistence</span>
+        </div>
+        <h1>File Systems & Storage</h1>
+        <p class="abstract">
+          Files are the OS’s core <abbr title="Abstraction: a simplified interface hiding complexity">abstraction</abbr> for persistent data. This chapter explains files and directories, the POSIX interface (<code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>), on-disk structures such as <abbr title="Inode: metadata record describing a file">inodes</abbr> and directory entries, and reliability mechanisms like <abbr title="Journaling: write-ahead recording of changes to ensure recoverability">journaling</abbr>. We also connect these ideas to real devices (HDDs, SSDs, NVMe) and discuss performance and consistency trade-offs.
+        </p>
       </div>
-      <h1>File Systems & Storage</h1>
-      <p class="abstract">
-        Files are the OS’s core <abbr title="Abstraction: a simplified interface hiding complexity">abstraction</abbr> for persistent data. This chapter explains files and directories, the POSIX interface (<code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>), on-disk structures such as <abbr title="Inode: metadata record describing a file">inodes</abbr> and directory entries, and reliability mechanisms like <abbr title="Journaling: write-ahead recording of changes to ensure recoverability">journaling</abbr>. We also connect these ideas to real devices (HDDs, SSDs, NVMe) and discuss performance and consistency trade-offs.
-      </p>
     </header>
+
+    <div class="container">
 
     <figure>
       <img src="../assets/fs-inode.svg" alt="Diagram of a file system inode pointing to direct and indirect blocks, with a directory entry mapping names to inode numbers" />
@@ -224,6 +228,7 @@
     - [x] Practice 3–5 with criteria; Mastery 5–7 with answers
     - [x] Asset path ../assets/fs-inode.svg
     -->
+    </div>
   </main>
 
   <footer class="site-footer container">

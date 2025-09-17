@@ -28,77 +28,81 @@
     </div>
   </nav>
 
-  <main id="main" class="container">
+  <main id="main">
     <header class="page-hero fade-in">
-      <div class="meta">
-        <span class="badge badge-primary">Beginner</span>
-        <span class="muted">Study Plan</span>
+      <div class="container">
+        <div class="meta">
+          <span class="badge badge-primary">Beginner</span>
+          <span class="muted">Study Plan</span>
+        </div>
+        <h1>Operating Systems: Beginner Study Guide</h1>
+        <p class="abstract">
+          A structured curriculum designed to help software engineers build foundational understanding of operating systems — from processes and memory to file systems, concurrency, and architectures — culminating in a hands-on capstone project.
+        </p>
       </div>
-      <h1>Operating Systems: Beginner Study Guide</h1>
-      <p class="abstract">
-        A structured curriculum designed to help software engineers build foundational understanding of operating systems — from processes and memory to file systems, concurrency, and architectures — culminating in a hands-on capstone project.
-      </p>
     </header>
 
-    <section class="section">
-      <h2 id="about">About This Book</h2>
-      <p>
-        This study guide is written for programmers who are comfortable with coding but have limited exposure to operating systems. It builds the mental models and vocabulary needed to understand how software interacts with hardware, manage resources, and design reliable systems.
-      </p>
-      <p>
-        The book blends theory with practice: each chapter introduces key concepts, includes exercises, and ends with a mastery check. A final capstone project ties everything together with a working mini shell.
-      </p>
-    </section>
+    <div class="container">
+      <section class="section">
+        <h2 id="about">About This Book</h2>
+        <p>
+          This study guide is written for programmers who are comfortable with coding but have limited exposure to operating systems. It builds the mental models and vocabulary needed to understand how software interacts with hardware, manage resources, and design reliable systems.
+        </p>
+        <p>
+          The book blends theory with practice: each chapter introduces key concepts, includes exercises, and ends with a mastery check. A final capstone project ties everything together with a working mini shell.
+        </p>
+      </section>
 
-    <section class="section">
-      <h2 id="how-to-use">How to Use This Book</h2>
-      <ul>
-        <li><strong>Read sequentially:</strong> Chapters are designed to build progressively from fundamentals to applied concepts.</li>
-        <li><strong>Engage actively:</strong> Complete the <span class="muted">practice tasks</span> and reflect on <span class="muted">mastery checks</span>.</li>
-        <li><strong>Explore resources:</strong> Each chapter links to curated textbooks, lectures, or documentation.</li>
-        <li><strong>Apply concepts:</strong> The capstone project (a mini shell) provides an opportunity to experiment with processes, memory, and I/O.</li>
-      </ul>
-    </section>
-
-    <section class="section">
-      <h2 id="checklist">Coverage Checklist</h2>
-      <div class="callout info">
+      <section class="section">
+        <h2 id="how-to-use">How to Use This Book</h2>
         <ul>
-          <li>✔ Processes, Threads, and Scheduling</li>
-          <li>✔ Memory Management basics</li>
-          <li>✔ File Systems & Storage</li>
-          <li>✔ Input/Output & Device Management</li>
-          <li>✔ Concurrency & Synchronization</li>
-          <li>✔ OS Architectures with case studies</li>
-          <li>✔ Capstone: Building a Mini Shell</li>
-          <li>✔ Pitfalls & Next Steps</li>
+          <li><strong>Read sequentially:</strong> Chapters are designed to build progressively from fundamentals to applied concepts.</li>
+          <li><strong>Engage actively:</strong> Complete the <span class="muted">practice tasks</span> and reflect on <span class="muted">mastery checks</span>.</li>
+          <li><strong>Explore resources:</strong> Each chapter links to curated textbooks, lectures, or documentation.</li>
+          <li><strong>Apply concepts:</strong> The capstone project (a mini shell) provides an opportunity to experiment with processes, memory, and I/O.</li>
         </ul>
-      </div>
-    </section>
+      </section>
 
-    <section class="section">
-      <h2 id="progression">Progression Map</h2>
-      <p><strong>Beginner End Goal:</strong> Build core OS vocabulary and workflows; explain and experiment with OS services such as processes, memory, and I/O.</p>
-      <p><strong>Intermediate Entry Point:</strong> Dive deeper into scheduling algorithms, advanced memory (virtual memory, segmentation), concurrency patterns, and distributed OS concepts.</p>
-      <p><strong>Advanced Stage:</strong> Specialize in kernel design, real-time operating systems, virtualization, OS security, and large-scale cloud-native kernels.</p>
-    </section>
+      <section class="section">
+        <h2 id="checklist">Coverage Checklist</h2>
+        <div class="callout info">
+          <ul>
+            <li>✔ Processes, Threads, and Scheduling</li>
+            <li>✔ Memory Management basics</li>
+            <li>✔ File Systems & Storage</li>
+            <li>✔ Input/Output & Device Management</li>
+            <li>✔ Concurrency & Synchronization</li>
+            <li>✔ OS Architectures with case studies</li>
+            <li>✔ Capstone: Building a Mini Shell</li>
+            <li>✔ Pitfalls & Next Steps</li>
+          </ul>
+        </div>
+      </section>
 
-    <section class="section">
-      <h2 id="toc">Table of Contents</h2>
-      <ol class="toc-list">
-        <li><a href="chapters/ch01.html">1. Introduction & Philosophy of Operating Systems</a></li>
-        <li><a href="chapters/ch02.html">2. Processes & Threads</a></li>
-        <li><a href="chapters/ch03.html">3. Memory Management Basics</a></li>
-        <li><a href="chapters/ch04.html">4. File Systems & Storage</a></li>
-        <li><a href="chapters/ch05.html">5. Input/Output & Device Management</a></li>
-        <li><a href="chapters/ch06.html">6. Concurrency & Synchronization Fundamentals</a></li>
-        <li><a href="chapters/ch07.html">7. Operating System Architectures & Examples</a></li>
-        <li><a href="chapters/ch08.html">8. Capstone Project: Building a Mini Shell</a></li>
-        <li><a href="chapters/ch09.html">9. Common Pitfalls & Next Steps</a></li>
-        <li><a href="chapters/appendix.html">Appendix: Progression Map & Pitfalls</a></li>
-        <li><a href="chapters/glossary.html">Glossary of Terms</a></li>
-      </ol>
-    </section>
+      <section class="section">
+        <h2 id="progression">Progression Map</h2>
+        <p><strong>Beginner End Goal:</strong> Build core OS vocabulary and workflows; explain and experiment with OS services such as processes, memory, and I/O.</p>
+        <p><strong>Intermediate Entry Point:</strong> Dive deeper into scheduling algorithms, advanced memory (virtual memory, segmentation), concurrency patterns, and distributed OS concepts.</p>
+        <p><strong>Advanced Stage:</strong> Specialize in kernel design, real-time operating systems, virtualization, OS security, and large-scale cloud-native kernels.</p>
+      </section>
+
+      <section class="section">
+        <h2 id="toc">Table of Contents</h2>
+        <ol class="toc-list">
+          <li><a href="chapters/ch01.html">1. Introduction & Philosophy of Operating Systems</a></li>
+          <li><a href="chapters/ch02.html">2. Processes & Threads</a></li>
+          <li><a href="chapters/ch03.html">3. Memory Management Basics</a></li>
+          <li><a href="chapters/ch04.html">4. File Systems & Storage</a></li>
+          <li><a href="chapters/ch05.html">5. Input/Output & Device Management</a></li>
+          <li><a href="chapters/ch06.html">6. Concurrency & Synchronization Fundamentals</a></li>
+          <li><a href="chapters/ch07.html">7. Operating System Architectures & Examples</a></li>
+          <li><a href="chapters/ch08.html">8. Capstone Project: Building a Mini Shell</a></li>
+          <li><a href="chapters/ch09.html">9. Common Pitfalls & Next Steps</a></li>
+          <li><a href="chapters/appendix.html">Appendix: Progression Map & Pitfalls</a></li>
+          <li><a href="chapters/glossary.html">Glossary of Terms</a></li>
+        </ol>
+      </section>
+    </div>
   </main>
 
   <footer class="site-footer container">

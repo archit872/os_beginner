@@ -28,17 +28,21 @@
     </div>
   </nav>
 
-  <main id="main" class="container">
+  <main id="main">
     <header class="page-hero fade-in">
-      <div class="meta">
-        <span class="badge badge-primary">Chapter 8</span>
-        <span class="muted">Capstone</span>
+      <div class="container">
+        <div class="meta">
+          <span class="badge badge-primary">Chapter 8</span>
+          <span class="muted">Capstone</span>
+        </div>
+        <h1>Capstone Project — Building a Mini Shell</h1>
+        <p class="abstract">
+          Bring everything together by implementing a small shell. You will parse user input, create <abbr title="Process: an executing program with its own address space">processes</abbr>, execute programs via <abbr title="exec: replace current process image with a new program">exec</abbr>, handle <abbr title="Standard streams: stdin, stdout, stderr">I/O redirection</abbr> and <abbr title="Pipes: unidirectional byte streams for interprocess communication">pipes</abbr>, manage foreground and background jobs (<abbr title="Job control: mechanisms to start/stop/continue processes from a shell">job control</abbr> lite), and implement built-ins like <code>cd</code> and <code>exit</code>. Choose either C (with <code>fork</code>/<code>exec</code>/<code>wait</code>) or Python (with <code>subprocess</code>) depending on your comfort level.
+        </p>
       </div>
-      <h1>Capstone Project — Building a Mini Shell</h1>
-      <p class="abstract">
-        Bring everything together by implementing a small shell. You will parse user input, create <abbr title="Process: an executing program with its own address space">processes</abbr>, execute programs via <abbr title="exec: replace current process image with a new program">exec</abbr>, handle <abbr title="Standard streams: stdin, stdout, stderr">I/O redirection</abbr> and <abbr title="Pipes: unidirectional byte streams for interprocess communication">pipes</abbr>, manage foreground and background jobs (<abbr title="Job control: mechanisms to start/stop/continue processes from a shell">job control</abbr> lite), and implement built-ins like <code>cd</code> and <code>exit</code>. Choose either C (with <code>fork</code>/<code>exec</code>/<code>wait</code>) or Python (with <code>subprocess</code>) depending on your comfort level.
-      </p>
     </header>
+
+    <div class="container">
 
     <figure>
       <img src="../assets/mini-shell-flow.svg" alt="Flow diagram of a shell: read line → parse → built-in? → (fork → exec) → wait/record job → prompt" />
@@ -334,6 +338,7 @@ osb&gt; ./build.sh
     - [x] ≥8 glossary terms via <abbr>; ≥1 figure
     - [x] Asset ../assets/mini-shell-flow.svg
     -->
+    </div>
   </main>
 
   <footer class="site-footer container">

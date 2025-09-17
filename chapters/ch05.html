@@ -28,17 +28,21 @@
     </div>
   </nav>
 
-  <main id="main" class="container">
+  <main id="main">
     <header class="page-hero fade-in">
-      <div class="meta">
-        <span class="badge badge-primary">Chapter 5</span>
-        <span class="muted">I/O</span>
+      <div class="container">
+        <div class="meta">
+          <span class="badge badge-primary">Chapter 5</span>
+          <span class="muted">I/O</span>
+        </div>
+        <h1>Input/Output & Device Management</h1>
+        <p class="abstract">
+          An operating system must interact with a wide variety of devices: keyboards, disks, displays, and networks. To do so, it abstracts devices, manages <abbr title="Interrupt: hardware signal that requests CPU attention">interrupts</abbr>, coordinates <abbr title="Buffer: temporary memory storage for I/O data">buffers</abbr>, and delegates specifics to <abbr title="Device Driver: kernel module controlling a hardware device">device drivers</abbr>. This chapter builds intuition for how user-level read/write requests become hardware actions.
+        </p>
       </div>
-      <h1>Input/Output & Device Management</h1>
-      <p class="abstract">
-        An operating system must interact with a wide variety of devices: keyboards, disks, displays, and networks. To do so, it abstracts devices, manages <abbr title="Interrupt: hardware signal that requests CPU attention">interrupts</abbr>, coordinates <abbr title="Buffer: temporary memory storage for I/O data">buffers</abbr>, and delegates specifics to <abbr title="Device Driver: kernel module controlling a hardware device">device drivers</abbr>. This chapter builds intuition for how user-level read/write requests become hardware actions.
-      </p>
     </header>
+
+    <div class="container">
 
     <figure>
       <img src="../assets/io-stack.svg" alt="Diagram of OS I/O stack from applications through system calls, kernel buffer cache, device drivers, down to hardware devices" />
@@ -191,6 +195,7 @@
     - [x] ≥8 glossary <abbr>; ≥1 figure
     - [x] Asset ../assets/io-stack.svg
     -->
+    </div>
   </main>
 
   <footer class="site-footer container">

@@ -28,17 +28,21 @@
     </div>
   </nav>
 
-  <main id="main" class="container">
+  <main id="main">
     <header class="page-hero fade-in">
-      <div class="meta">
-        <span class="badge badge-primary">Chapter 9</span>
-        <span class="muted">Synthesis</span>
+      <div class="container">
+        <div class="meta">
+          <span class="badge badge-primary">Chapter 9</span>
+          <span class="muted">Synthesis</span>
+        </div>
+        <h1>Common Pitfalls & Next Steps</h1>
+        <p class="abstract">
+          Beginner OS learners stumble on a familiar set of issues: mixing up <abbr title="Process: resource container with its own address space">processes</abbr> and <abbr title="Thread: schedulable unit sharing its process address space">threads</abbr>, misusing <abbr title="Synchronization primitives: mutexes, semaphores, condition variables">synchronization</abbr>, assuming filenames <em>are</em> files, and expecting memory to behave like a flat, global array. This chapter catalogs pitfalls, teaches a practical debugging workflow, and outlines your path to the intermediate level.
+        </p>
       </div>
-      <h1>Common Pitfalls & Next Steps</h1>
-      <p class="abstract">
-        Beginner OS learners stumble on a familiar set of issues: mixing up <abbr title="Process: resource container with its own address space">processes</abbr> and <abbr title="Thread: schedulable unit sharing its process address space">threads</abbr>, misusing <abbr title="Synchronization primitives: mutexes, semaphores, condition variables">synchronization</abbr>, assuming filenames <em>are</em> files, and expecting memory to behave like a flat, global array. This chapter catalogs pitfalls, teaches a practical debugging workflow, and outlines your path to the intermediate level.
-      </p>
     </header>
+
+    <div class="container">
 
     <figure>
       <img src="../assets/os-pitfalls.svg" alt="Mind-map diagram of common OS pitfalls across processes, memory, filesystems, I/O, and concurrency, with arrows to suggested fixes" />
@@ -262,6 +266,7 @@
     - [x] ≥8 glossary terms via <abbr>; ≥1 figure
     - [x] Asset ../assets/os-pitfalls.svg
     -->
+    </div>
   </main>
 
   <footer class="site-footer container">

@@ -28,17 +28,21 @@
     </div>
   </nav>
 
-  <main id="main" class="container">
+  <main id="main">
     <header class="page-hero fade-in">
-      <div class="meta">
-        <span class="badge badge-primary">Chapter 2</span>
-        <span class="muted">Core Runtime Model</span>
+      <div class="container">
+        <div class="meta">
+          <span class="badge badge-primary">Chapter 2</span>
+          <span class="muted">Core Runtime Model</span>
+        </div>
+        <h1>Processes & Threads</h1>
+        <p class="abstract">
+          Programs become useful when they run. A <abbr title="Process: an executing program with its own virtual address space and resources">process</abbr> is the operating system’s container for execution; a <abbr title="Thread: a schedulable unit of execution within a process that shares its address space">thread</abbr> is the unit the scheduler actually runs. This chapter builds working intuition for process lifecycle, basic <abbr title="CPU Scheduling: deciding which runnable thread/process executes next">scheduling</abbr>, and the nuts-and-bolts of a <abbr title="Context Switch: saving CPU state of one thread and restoring another">context switch</abbr>.
+        </p>
       </div>
-      <h1>Processes & Threads</h1>
-      <p class="abstract">
-        Programs become useful when they run. A <abbr title="Process: an executing program with its own virtual address space and resources">process</abbr> is the operating system’s container for execution; a <abbr title="Thread: a schedulable unit of execution within a process that shares its address space">thread</abbr> is the unit the scheduler actually runs. This chapter builds working intuition for process lifecycle, basic <abbr title="CPU Scheduling: deciding which runnable thread/process executes next">scheduling</abbr>, and the nuts-and-bolts of a <abbr title="Context Switch: saving CPU state of one thread and restoring another">context switch</abbr>.
-      </p>
     </header>
+
+    <div class="container">
 
     <section class="section card">
       <h2 id="objectives">Learning Objectives</h2>
@@ -246,6 +250,7 @@
     - [x] ≥8 glossary terms via <abbr>; ≥1 figure
     - [x] Asset path ../assets/process-thread-model.svg
     -->
+    </div>
   </main>
 
   <footer class="site-footer container">
