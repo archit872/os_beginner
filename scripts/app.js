@@ -10,25 +10,6 @@
   // ----------------------------
   const $ = (sel, root = document) => root.querySelector(sel);
   const $all = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  function removeChaptersTab() {
-    const menu = $(".app-nav .menu");
-    if (!menu) return;
-    const chaptersLink = menu.querySelector('a[href*="chapters/ch"]');
-    if (chaptersLink) chaptersLink.remove();
-  }
-
-  function disableNavHighlighting() {
-    const nav = $(".app-nav");
-    if (!nav) return;
-    $all("[aria-current]", nav).forEach(el => el.removeAttribute("aria-current"));
-  }
-
-  // ----------------------------
-  // Active nav highlighting
-  // ----------------------------
-  function setActiveNav() {
-    disableNavHighlighting();
-  }
 
   // ----------------------------
   // Mobile menu toggle
@@ -160,9 +141,6 @@
   // Init
   // ----------------------------
   document.addEventListener("DOMContentLoaded", () => {
-    disableNavHighlighting();
-    removeChaptersTab();
-    setActiveNav();
     setupMobileMenu();
     setupDetailsControls();
     setupSmoothAnchors();
@@ -172,5 +150,5 @@
   });
 
   // Optional API
-  window.BookBuilder = { refreshActiveNav: disableNavHighlighting };
+  window.BookBuilder = { refreshActiveNav: () => {} };
 })();
