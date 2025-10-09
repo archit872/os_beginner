@@ -30,6 +30,131 @@
     return na === nb || aRoot === bRoot;
   }
 
+  const dropdownControllers = [];
+
+  function collectChapterLinks(root) {
+    if (!root) return [];
+    const base = root === document
+      ? document.baseURI
+      : (root.querySelector("base[href]")?.href || document.baseURI);
+    const map = new Map();
+    const candidates = Array.from(root.querySelectorAll('a[href*="chapters/ch"]'));
+    candidates.forEach(a => {
+      const href = a.getAttribute("href");
+      if (!href || !/chapters\/ch\d+\.html$/i.test(href)) return;
+      const absolute = new URL(href, base).href;
+      const normalized = normalizePath(absolute);
+      if (map.has(normalized)) return;
+      const label = (a.textContent || "").trim() || href.replace(/.*(ch\d+)\.html/i, "$1");
+      map.set(normalized, { href: absolute, label });
+    });
+    return Array.from(map.values());
+  }
+
+  async function resolveChapterLinks() {
+    const local = collectChapterLinks(document);
+    if (local.length) return local;
+    try {
+      const res = await fetch(new URL("index.html", document.baseURI), { credentials: "same-origin" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      const doc = new DOMParser().parseFromString(text, "text/html");
+      const extracted = collectChapterLinks(doc);
+      if (extracted.length) return extracted;
+    } catch (err) {
+      console.warn("[BookBuilder] Unable to load chapter list:", err);
+    }
+    return [];
+  }
+
+  function closeAllDropdowns() {
+    dropdownControllers.forEach(ctrl => ctrl.setOpen(false));
+  }
+
+  async function buildChapterDropdown() {
+    const menu = $(".app-nav .menu");
+    if (!menu || menu.querySelector(".nav-dropdown")) return;
+
+    const placeholder = menu.querySelector('a[href*="chapters/ch01"]');
+    if (!placeholder) return;
+
+    const chapters = await resolveChapterLinks();
+    if (!chapters.length) return;
+
+    const dropdown = document.createElement("div");
+    dropdown.className = "nav-dropdown";
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "nav-dropdown__toggle";
+    toggle.setAttribute("aria-haspopup", "true");
+    toggle.setAttribute("aria-expanded", "false");
+    const toggleLabel = (placeholder.textContent || "Chapters").trim() || "Chapters";
+    toggle.innerHTML = `${toggleLabel} <span class="nav-caret" aria-hidden="true"></span>`;
+
+    const list = document.createElement("ul");
+    list.className = "nav-dropdown__menu";
+    list.setAttribute("role", "menu");
+
+    chapters.forEach(({ href, label }) => {
+      const li = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = href;
+      link.textContent = label;
+      link.setAttribute("role", "menuitem");
+      link.dataset.navPath = normalizePath(href);
+      li.appendChild(link);
+      list.appendChild(li);
+    });
+
+    dropdown.append(toggle, list);
+    placeholder.replaceWith(dropdown);
+
+    function setOpen(open) {
+      dropdown.classList.toggle("is-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+
+    toggle.addEventListener("click", (e) => {
+      e.preventDefault();
+      setOpen(!dropdown.classList.contains("is-open"));
+    });
+
+    toggle.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (!dropdown.classList.contains("is-open")) setOpen(true);
+        const firstLink = list.querySelector("a");
+        if (firstLink) firstLink.focus();
+      } else if (e.key === "Escape") {
+        setOpen(false);
+      }
+    });
+
+    list.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+
+    list.addEventListener("click", () => setOpen(false));
+
+    document.addEventListener("click", (e) => {
+      if (!dropdown.contains(e.target) && dropdown.classList.contains("is-open")) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener("focusin", (e) => {
+      if (!dropdown.contains(e.target) && dropdown.classList.contains("is-open")) {
+        setOpen(false);
+      }
+    });
+
+    dropdownControllers.push({ dropdown, toggle, setOpen });
+  }
+
   // ----------------------------
   // Active nav highlighting
   // ----------------------------
@@ -39,11 +164,25 @@
     const links = $all("a[href]", nav);
     if (!links.length) return;
 
-    const here = normalizePath(location.href);
+    const here = location.href;
     links.forEach(a => a.removeAttribute("aria-current"));
+    dropdownControllers.forEach(({ dropdown, toggle }) => {
+      dropdown.classList.remove("is-active");
+      toggle.removeAttribute("aria-current");
+    });
+
     let active = links.find(a => sameDoc(a.href, here));
     if (!active) active = links.find(a => /index\.html$/i.test(normalizePath(a.href)));
     if (active) active.setAttribute("aria-current", "page");
+
+    if (active) {
+      const dropdown = active.closest(".nav-dropdown");
+      if (dropdown) {
+        dropdown.classList.add("is-active");
+        const toggle = dropdown.querySelector(".nav-dropdown__toggle");
+        if (toggle) toggle.setAttribute("aria-current", "page");
+      }
+    }
   }
 
   // ----------------------------
@@ -57,10 +196,11 @@
     function setOpen(open) {
       menu.classList.toggle("is-open", open);
       toggle.setAttribute("aria-expanded", String(open));
+      if (!open) closeAllDropdowns();
     }
     toggle.addEventListener("click", () => {
-      const open = menu.classList.toggle("is-open");
-      toggle.setAttribute("aria-expanded", String(open));
+      const open = !menu.classList.contains("is-open");
+      setOpen(open);
     });
     menu.addEventListener("click", (e) => {
       if (e.target.closest("a")) setOpen(false);
@@ -176,7 +316,9 @@
   // Init
   // ----------------------------
   document.addEventListener("DOMContentLoaded", () => {
-    setActiveNav();
+    Promise.resolve(buildChapterDropdown())
+      .catch(() => {})
+      .finally(() => setActiveNav());
     setupMobileMenu();
     setupDetailsControls();
     setupSmoothAnchors();
