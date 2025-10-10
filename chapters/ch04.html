@@ -1,25 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ch04 — File Systems & Storage</title>
-  <meta name="description" content="Files and directories, the POSIX file interface, on-disk structures like inodes and directories, and reliability basics such as journaling and write ordering." />
-  <meta property="og:title" content="Ch04 — File Systems & Storage" />
-  <meta property="og:description" content="Understand the file abstraction, how the OS organizes data on storage devices, and how reliability mechanisms like journaling work." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 04 — Memory Management & Virtual Memory</title>
+  <meta name="description" content="How operating systems manage memory: hierarchy, address spaces, paging, segmentation, demand paging, and page replacement — with tools, examples, and a simulator.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Chapter 04 — Memory Management & Virtual Memory">
+  <meta property="og:description" content="Understand address translation, TLBs, paging vs segmentation, virtual memory policies, and how to inspect memory behavior on your system.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav (verbatim structure) -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
         <a href="chapters/glossary.html">Glossary</a>
@@ -27,203 +28,207 @@
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Chapter 4</span>
-          <span class="muted">Persistence</span>
-        </div>
-        <h1>File Systems & Storage</h1>
-        <p class="abstract">
-          Files are the OS’s core <abbr title="Abstraction: a simplified interface hiding complexity">abstraction</abbr> for persistent data. This chapter explains files and directories, the POSIX interface (<code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>), on-disk structures such as <abbr title="Inode: metadata record describing a file">inodes</abbr> and directory entries, and reliability mechanisms like <abbr title="Journaling: write-ahead recording of changes to ensure recoverability">journaling</abbr>. We also connect these ideas to real devices (HDDs, SSDs, NVMe) and discuss performance and consistency trade-offs.
-        </p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 04</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>Memory Management & Virtual Memory</h1>
+      <p class="abstract">Memory is where running programs live. In this chapter you will learn how the operating system gives each process the illusion of a large, private address space while safely multiplexing finite physical RAM. We start with the memory hierarchy, define logical versus physical addressing, work through paging and segmentation, and then study virtual memory policies like demand paging and page replacement. You will use common tools to inspect memory, and you will build a small simulator that compares FIFO and LRU policies. Along the way we surface pitfalls (like over-allocating or misunderstanding RSS vs VSZ) and trade-offs (like huge pages and copy-on-write).</p>
     </header>
 
-    <div class="container">
-    <section class="section">
-      <h2 id="4-1">4.1 Files and Directories</h2>
-      <p>
-        <strong>Plain:</strong> A <em>file</em> is a sequence of bytes with a name and metadata (size, timestamps, permissions). A <em>directory</em> is a special file that lists names and pointers to files or subdirectories.
-      </p>
-      <p>
-        <strong>Formal:</strong> Most Unix-like systems implement a namespace rooted at <code>/</code>. A directory contains <abbr title="Directory Entry: mapping of a name to an inode number">dirents</abbr>; lookups follow path components by walking directories. File identity is the <abbr title="Inode number uniquely identifies a file within a filesystem">inode number</abbr>; names are references. Deleting a name (unlink) decrements the <abbr title="Link Count: number of directory entries pointing to an inode">link count</abbr>; the file’s storage is reclaimed when the count reaches zero and no process holds the file open.
-      </p>
-      <div class="callout warn">
-        <strong>Pitfall:</strong> Assuming the name <em>is</em> the file. Names are handles in directories. A process can continue reading a deleted (unlinked) file because the kernel keeps the inode alive until the last open handle closes.
-      </div>
-      <p>
-        <strong>Example:</strong> Logs rotated via <code>mv app.log app.log.1</code> then <code>kill -HUP</code> often keep the old file readable by the logger until it closes; the new name points to a fresh inode.
-      </p>
+    <section class="section" id="4-memory-hierarchy-overview">
+      <h2>4.1 Memory Hierarchy Overview</h2>
+      <p><strong>Why it matters:</strong> Program performance is often limited not by arithmetic but by how quickly data arrives. Understanding the hierarchy clarifies why locality and paging policies matter.</p>
+      <p><strong>Plain definition.</strong> The memory hierarchy is a stack of storage layers with different speed, size, and cost characteristics: CPU registers &rarr; L1/L2/L3 caches &rarr; main memory (DRAM) &rarr; secondary storage (SSD/HDD). Each layer caches the one below it to approximate a large, fast memory.</p>
+      <p><strong>Formal definition.</strong> A hierarchical set of stores with decreasing bandwidth and increasing latency implements a <em>temporal</em> and <em>spatial locality</em> optimization strategy. The OS participates via page caches and virtual memory; the processor participates via cache lines, prefetchers, and a TLB (Translation Lookaside Buffer) for address translation caching.</p>
+      <p><strong>Pitfall.</strong> Treating “free memory” as waste. OSes typically use free RAM as a page cache for filesystem data. A low “free” number is not a problem if “available” memory (reclaimable cache) is high. Kill-the-cache scripts hurt performance, not help it.</p>
+      <p><strong>Worked example — Locality in action.</strong> Scanning a 1 GB array with stride 1 is dramatically faster than with stride 4096. The former streams sequential cache lines; the latter touches a new page each step, thrashing the TLB and causing more misses. The OS cannot fix poor locality, but its paging policies will determine how painful the misses become under memory pressure.</p>
+      <p><strong>Analogy.</strong> Think of registers as the utensils in your hand, L1 cache as the spice rack on the counter, DRAM as the pantry in your kitchen, and disk as the grocery store across town. The OS’s page cache is like cooked meals in your fridge—quick to reheat, slower than the counter, much faster than a store trip.</p>
+      <p><em>Takeaway:</em> Hierarchies amplify good access patterns and punish scattered ones. OS memory management tries to make smart bets on what to keep near the CPU.</p>
     </section>
 
-    <section class="section">
-      <h2 id="4-2">4.2 File System Interfaces (open, read, write)</h2>
-      <p>
-        Applications interact with files through <abbr title="System Call: controlled entry to kernel for a service">system calls</abbr>. The OS returns a <abbr title="File Descriptor: small integer index into a per-process table of open files">file descriptor</abbr> from <code>open()</code>, and the process issues <code>read()</code>, <code>write()</code>, <code>pread()</code>, <code>pwrite()</code>, and <code>close()</code>. Options like <code>O_CREAT</code>, <code>O_TRUNC</code>, <code>O_APPEND</code>, and <code>O_SYNC</code> tailor behavior (creation, truncation, append-only, synchronous-writes).
-      </p>
-      <p>
-        The kernel maintains a <abbr title="Page Cache: RAM-resident cache of file data">page cache</abbr> for recently accessed file blocks to amortize I/O costs. Reads typically hit the cache; writes land in cache and are flushed later, unless requested otherwise (e.g., <code>fsync()</code>, <code>fdatasync()</code>, <code>O_SYNC</code>).
-      </p>
-      <div class="callout info">
-        <strong>Analogy:</strong> The page cache is like a restaurant’s <em>pass</em>: dishes (data) wait under heat lamps (RAM). Servers (applications) fetch quickly without going back to the kitchen (disk) every time; periodic runs send the backlog to tables (storage).
-      </div>
-      <p>
-        <strong>Compare & Contrast:</strong> <em><code>read()</code> vs. memory-mapped I/O (<code>mmap()</code>).</em> <code>read()</code> copies data from kernel to user space explicitly. <code>mmap()</code> maps file pages into a process address space, enabling zero-copy reads and demand paging. Mmap can yield better locality and fewer syscalls but needs careful synchronization across writers.
-      </p>
+    <section class="section" id="4-address-spaces">
+      <h2>4.2 Address Spaces: Logical vs Physical</h2>
+      <p><strong>Why it matters:</strong> Address translation underpins isolation and enables memory oversubscription. Without it, one buggy program could corrupt another’s data or the kernel itself.</p>
+      <p><strong>Plain definition.</strong> A process issues <em>virtual</em> (logical) addresses. The <em>Memory Management Unit</em> (MMU) translates each one to a <em>physical</em> address using page tables the kernel sets up. If a mapping doesn’t exist or violates protection, the CPU raises a page fault for the kernel to handle.</p>
+      <p><strong>Formal definition.</strong> Let <code>VA</code> be an N-bit virtual address decomposed into a page number and offset. The MMU walks a multi-level page table to find a <em>frame number</em> that, concatenated with the offset, yields a physical address <code>PA</code>. The TLB caches recent VA&harr;PA translations. Per-page permission bits (read/write/execute, user/supervisor, dirty, accessed) enforce protection and drive replacement heuristics.</p>
+      <p><strong>Page size.</strong> Common sizes include 4 KiB (x86-64 default), 2 MiB (huge pages), and 1 GiB (gigantic pages). Larger pages reduce TLB pressure and page table size but can waste memory through internal fragmentation and make fine-grained protection harder.</p>
+      <p><strong>Layout.</strong> A typical 64-bit process has segments for code (text), read-only data (rodata), data (initialized globals), BSS (zero-initialized), heap (grows up), memory mappings (shared libraries, files via <code>mmap</code>), and stacks (grow down). The kernel maps its own address space separately, often with a guard between user and kernel addresses.</p>
+      <p><strong>Pitfall.</strong> Misreading RSS and VSZ. <em>VSZ</em> (virtual size) is the total mapped address space, including unmapped gaps and memory-mapped files; <em>RSS</em> (resident set size) is how many pages are actually in RAM. A process can have a huge VSZ but tiny RSS if most mappings are file-backed and demand-paged.</p>
+      <p><strong>Worked example — Seeing mappings.</strong> On Linux, <code>cat /proc/$$/maps</code> shows the current shell’s mappings; <code>pmap -x &lt;pid&gt;</code> prints per-region RSS. Notice shared libraries mapped as <code>r-xp</code> (read/execute), anonymous heap pages <code>rw-p</code>, and guard pages with no permissions.</p>
+      <p><em>Takeaway:</em> Virtual addressing decouples a process’s memory view from physical reality. This is the foundation for protection, sharing, and flexible allocation.</p>
     </section>
 
-    <section class="section">
-      <h2 id="4-3">4.3 Disk Structures and Inodes</h2>
-      <p>
-        A typical on-disk layout includes a <abbr title="Superblock: filesystem-wide metadata like size, features, and root inode">superblock</abbr>, free-space maps, inode tables, and data block regions. The inode stores ownership (<abbr title="User Identifier">UID</abbr>, <abbr title="Group Identifier">GID</abbr>), mode bits, timestamps (<abbr title="Access, Change, Modification">atime/ctime/mtime</abbr>), size, and block pointers. To scale to large files, filesystems use <em>extent</em> descriptors (run-length encoded ranges) or multi-level indirect blocks.
-      </p>
-      <p>
-        Directories are often implemented as B-tree variants or hashed structures for fast lookups. Block sizes (4–64&nbsp;KiB) trade off metadata overhead and random I/O efficiency; larger blocks improve sequential throughput but can waste space for many tiny files.
-      </p>
-      <div class="callout">
-        <p><strong>Trade-off:</strong> <em>Small metadata vs. big extents.</em> Fine-grained block mapping improves small-file packing but increases seeky metadata updates. Extents reduce metadata and speed sequential I/O but can fragment under frequent edits to the middle of files.</p>
-      </div>
-      <p class="callout danger">
-        <strong>Risk:</strong> Power loss mid-update can leave metadata inconsistent. Without protective measures (journaling, copy-on-write), recovery requires slow, best-effort scans (<abbr title="Filesystem Check">fsck</abbr>) that may lose recent changes.
-      </p>
+    <section class="section" id="4-paging-segmentation">
+      <h2>4.3 Paging &amp; Segmentation</h2>
+      <p><strong>Why it matters:</strong> Different decomposition strategies change what’s easy or hard. Paging simplifies allocation and protection at page granularity; segmentation preserves variable-sized logical regions. Real systems often combine them.</p>
+      <p><strong>Paging (Plain).</strong> Divide virtual memory into fixed-size <em>pages</em> and physical memory into same-sized <em>frames</em>. Map pages to frames via page tables; unmapped pages trigger faults. This makes allocation simple (just find a free frame) and supports sparse address spaces efficiently.</p>
+      <p><strong>Paging (Formal).</strong> A multi-level page table (e.g., 4 levels on x86-64: PML4 → PDPT → PD → PT) is a tree indexed by chunks of the virtual address. Each entry can be <em>present</em> or not, carry permissions, and optionally point to a large page. Hardware page-walkers traverse this structure on TLB misses; OS code establishes, modifies, or removes mappings.</p>
+      <p><strong>Segmentation (Plain).</strong> Split memory into logical segments (code, data, stack) with base and limit registers. Each logical address becomes physical by adding the base. This makes per-segment protection easy but complicates allocation and swapping for variable sizes.</p>
+      <p><strong>Segmentation (Formal).</strong> A segment descriptor table defines base, limit, and attributes (R/W/X; privilege level). On some modern ISAs (x86-64 in 64-bit mode), traditional segmentation is largely disabled for user space; paging provides protection. However, the idea survives in metadata like ELF sections and in some embedded/RTOS designs.</p>
+      <p><strong>Internal vs external fragmentation.</strong> Paging can waste space within a page (internal). Segmentation can waste space between segments due to variable sizes (external). Hybrid schemes aim to balance these costs.</p>
+      <p><strong>Pitfall.</strong> Assuming a large contiguous allocation requires contiguous physical memory. With paging, a 1 GB mapping can be satisfied by many scattered 4 KiB frames; only DMA to devices may require physically contiguous buffers (hence IOMMU and special allocators).</p>
+      <p><strong>Worked example — Memory-mapped files.</strong> <code>mmap</code> maps a file’s pages directly into a process’s address space. Reads and writes go through the page cache; dirty pages eventually flush back to disk. This avoids copies and lets multiple processes share pages efficiently.</p>
+      <p><em>Takeaway:</em> Paging is the workhorse for general-purpose OSes; segmentation is now a conceptual tool and niche mechanism.</p>
     </section>
 
-    <section class="section">
-      <h2 id="4-4">4.4 Journaling and Reliability (intro)</h2>
-      <p>
-        <em>Journaling</em> is <abbr title="Write-Ahead Logging: record intent before applying">write-ahead logging</abbr> for filesystem metadata (and sometimes data). The kernel records a transaction describing intended changes in a dedicated journal area, flushes it to stable storage, then applies the changes. After a crash, replaying committed journal entries repairs the tree quickly and safely.
-      </p>
-      <p>
-        Modes vary: <em>metadata-only</em> journaling protects directory structures and inodes; <em>data-journaling</em> writes file content to the journal as well (safer but slower). Some filesystems use <abbr title="Copy-on-Write: writes go to new locations and metadata is atomically updated">copy-on-write</abbr> (CoW) for both data and metadata, creating snapshots and avoiding in-place updates.
-      </p>
-      <p>
-        Storage devices also matter. HDDs incur seek latency; SSDs prefer large, aligned writes to reduce <abbr title="Write Amplification: extra internal writes due to erase-block characteristics">write amplification</abbr>. NVMe devices expose deep queues for parallel I/O. Filesystems and I/O schedulers cooperate to batch and align writes, and barriers (<abbr title="Forced Unit Access and cache flush commands ensure ordering">FUA/flush</abbr>) enforce ordering when durability is required.
-      </p>
-      <div class="callout success">
-        <p><strong>Case Study (~180 words):</strong> A database writes a small log record and then appends to a table. With metadata-only journaling, the filename and length updates are protected, but the table’s <em>data</em> may sit in cache. If the system crashes, the journal replays and directories are consistent, yet the last row might be missing. To tighten guarantees, the DB issues <code>fsync()</code> on the log (ensuring redo information is durable), then writes the table update and <code>fsync()</code> again. On SSD, grouping updates improves throughput; on HDD, sequential log writes minimize seeks. With a CoW filesystem, the update writes to new extents; metadata is atomically flipped to point to them, yielding crash-consistent snapshots. The trade-off: more metadata traffic and potential space overhead. In both designs, explicit <code>fsync()</code> calls mark transaction boundaries so the application’s notion of durability aligns with the filesystem’s write-back behavior.</p>
-      </div>
+    <section class="section" id="4-virtual-memory">
+      <h2>4.4 Virtual Memory Policies</h2>
+      <p><strong>Why it matters:</strong> Virtual memory makes programs feel like they have more memory than RAM. The policy choices—when to bring pages in, which to evict—drive performance and stability under pressure.</p>
+      <p><strong>Demand paging.</strong> Pages are not loaded until first touched. On access to an unmapped page, the CPU raises a page fault; the kernel services it by locating the page (zero-fill for anonymous memory, or read from backing store for file-mapped), mapping it, and resuming the faulting thread.</p>
+      <p><strong>Copy-on-write (CoW).</strong> After <code>fork</code>, parent and child share the same physical frames marked read-only. On the first write to a shared page, a fault occurs; the OS copies the page so each process has a private writable copy. CoW accelerates process creation and reduces memory footprint.</p>
+      <p><strong>Swapping and paging out.</strong> When RAM is scarce, the OS may evict clean file-backed pages by dropping them (they can be re-read from disk) and may write anonymous pages to a swap area. Swapping prevents crashes but dramatically increases latency when pages are needed again.</p>
+      <p><strong>Replacement algorithms.</strong> The OS estimates which pages are least likely to be used soon. Ideal <em>OPT</em> (evict the page used farthest in the future) is unimplementable, but it bounds performance. Practical policies include FIFO, LRU, Clock, 2Q, ARC, and variants that approximate recency/frequency with low overhead.</p>
+      <p><strong>Thrashing.</strong> When a working set does not fit in RAM, the system spends most time paging. Indicators include high major fault rates, low CPU utilization, and heavy disk I/O with poor progress. Remedies include reducing parallelism, increasing RAM, or redesigning data access patterns to improve locality.</p>
+      <p><strong>TLB behavior.</strong> The TLB caches translations; misses force page table walks, which stall execution. Huge pages reduce TLB miss rates for large sequential regions but can increase internal fragmentation and complicate memory management.</p>
+      <p><strong>NUMA effects.</strong> On multi-socket systems, memory is divided into nodes with different local/remote latencies. OS policies (first-touch, interleaving) influence where pages are allocated. Mismatches between thread placement and page location lead to penalties; APIs like <code>numactl</code> and <code>mbind</code> help control placement.</p>
+      <p><strong>Pitfall.</strong> Equating a small page cache with “low memory.” Under pressure, the OS will reclaim cache pages; sustained swap-in/out cycles are the real red flag.</p>
+      <p><strong>Worked example — CoW in practice.</strong> Run a Python process that forks and then the child modifies a large list. You’ll see RSS jump only as the modified pages are copied; unmodified pages remain shared. This explains why pre-forking servers (e.g., some web servers) start fast and share memory efficiently at startup.</p>
+      <p><em>Takeaway:</em> Virtual memory is a bet on locality. When the bet pays, systems feel large and fast; when it fails, you see thrash.</p>
     </section>
 
-    <section class="section">
-      <h2 id="resources">Resources & Further Reading</h2>
-      <div class="resource-list">
-        <div class="item">
-          <div>
-            <a class="external" href="https://man7.org/linux/man-pages/man2/open.2.html" target="_blank"><code>open(2)</code>, <code>read(2)</code>, <code>write(2)</code>, <code>fsync(2)</code></a>
-            <div class="meta">Authoritative system-call semantics for POSIX file I/O and durability.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">OSTEP — File Systems</a>
-            <div class="meta">Clear walkthroughs of inodes, allocation, caching, and journaling.</div>
-          </div>
-          <span class="badge">Open</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://www.kernel.org/doc/Documentation/filesystems/" target="_blank">Linux Filesystems Documentation</a>
-            <div class="meta">Background on ext-like designs, VFS, and journaling modes.</div>
-          </div>
-          <span class="badge">Guide</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://man7.org/linux/man-pages/man5/proc.5.html" target="_blank"><code>/proc</code> filesystem</a>
-            <div class="meta">Introspection interface for processes, memory, and kernel parameters.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2 id="practice">Practice Tasks</h2>
-      <div class="practice">
-        <div class="title">Hands-on <span class="badge">~60–90 min</span></div>
-        <ol>
-          <li><strong>File I/O Basics (15–25 min):</strong> Write a short program that opens a text file, writes lines, calls <code>fsync()</code>, then appends more without syncing. Reboot or simulate a crash in a VM. <em>Success:</em> You can explain which lines survived and why.</li>
-          <li><strong>Directory Walk (10–15 min):</strong> Use a script to walk a tree and record file sizes and link counts. Find at least one file with a link count &gt; 1 (a hard link). <em>Success:</em> You can show paths that refer to the same inode.</li>
-          <li><strong>Page Cache Probe (15–20 min):</strong> Read a large file twice, timing both runs. Drop caches (root, safe environment) or read a different file to evict. <em>Success:</em> The second read is faster due to the page cache; you can measure the effect.</li>
-          <li><strong><code>/proc</code> Explorer (10–15 min):</strong> Inspect <code>/proc/mounts</code> and <code>/proc/filesystems</code>. Identify your root FS, its options (e.g., <code>noatime</code>), and journaling mode if available. <em>Success:</em> A short note connecting mount options to behavior.</li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="section mastery">
-      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
-
-      <details>
-        <summary>1) Define an <em>inode</em> and list three fields it typically contains.</summary>
-        <p><strong>Sample answer:</strong> Metadata record for a file; fields include owner (UID/GID), mode/permissions, size, timestamps, and block/extent pointers.</p>
-      </details>
-
-      <details>
-        <summary>2) Explain the difference between a <em>name</em> and a <em>file</em> in a Unix-like filesystem.</summary>
-        <p><strong>Sample answer:</strong> A name is a directory entry pointing to an inode. The file is the inode + data; multiple names (hard links) can reference the same file.</p>
-      </details>
-
-      <details>
-        <summary>3) When should an application call <code>fsync()</code> or use <code>O_SYNC</code>?</summary>
-        <p><strong>Sample answer:</strong> When it needs durability boundaries (e.g., after commit records) so cached writes are forced to stable storage in a known order.</p>
-      </details>
-
-      <details>
-        <summary>4) Contrast <em>metadata-only journaling</em> and <em>data journaling</em>.</summary>
-        <p><strong>Sample answer:</strong> Metadata-only journals directory/inode updates for fast recovery; data may still be in cache. Data journaling also logs file contents—safer but slower.</p>
-      </details>
-
-      <details>
-        <summary>5) Why might <em>memory-mapped I/O</em> outperform <code>read()</code> in some workloads?</summary>
-        <p><strong>Sample answer:</strong> Fewer copies and syscalls; demand paging and readahead leverage the page cache effectively; better spatial locality.</p>
-      </details>
-
-      <details>
-        <summary>6) Apply: How can SSD characteristics influence filesystem design?</summary>
-        <p><strong>Sample answer:</strong> Favor sequential, aligned writes; use journaling/CoW to batch updates; respect erase-block sizes to reduce write amplification.</p>
-      </details>
-
-      <details>
-        <summary>7) Evaluate: What are the downsides of large block sizes?</summary>
-        <p><strong>Sample answer:</strong> Wasted space for many small files and potentially more I/O for tiny random writes; but better throughput for large sequential reads.</p>
-      </details>
-    </section>
-
-    <section class="section">
-      <h2 id="recap">Recap & Next Steps</h2>
+    <section class="section" id="4-tools-and-observation">
+      <h2>4.5 Tools: Observing Memory</h2>
+      <p><strong>Why it matters:</strong> Without measurement, tuning is guesswork. These tools reveal how much is mapped, resident, cached, and swapped—and where.</p>
       <ul>
-        <li>Files are byte sequences named by directory entries; identity is the inode number.</li>
-        <li>The kernel’s page cache accelerates reads/writes; durability needs explicit sync.</li>
-        <li>On-disk structures (superblock, inodes, directories) organize metadata and data.</li>
-        <li>Journaling and CoW improve crash recovery; device characteristics shape performance.</li>
+        <li><strong><code>free -h</code> (Linux):</strong> Quick view of total/used/free and, crucially, <em>available</em> memory which accounts for reclaimable cache.</li>
+        <li><strong><code>vmstat 1</code>:</strong> System-wide paging (<code>si/so</code> swap in/out), run queue, interrupts, context switches. Look for sustained nonzero <code>si/so</code>.</li>
+        <li><strong><code>top</code>/<code>htop</code>:</strong> Per-process RSS and %MEM; sort to find hogs; expand a process to see threads and memory.</li>
+        <li><strong><code>pmap -x &lt;pid&gt;</code> / <code>/proc/&lt;pid&gt;/smaps</code>:</strong> Fine-grained mapping stats: private vs shared dirty/clean, per-region sizes. Great for finding leaks or unexpected growth in anonymous memory.</li>
+        <li><strong><code>perf stat</code>:</strong> Hardware counters (LLC misses, DTLB loads/misses) to diagnose TLB or cache-bound code.</li>
+        <li><strong>Valgrind Massif / heaptrack:</strong> Track heap allocations over time for leaks and spikes in C/C++ programs.</li>
+        <li><strong><code>mincore</code> / <code>fiemap</code> (advanced):</strong> Determine residency of pages and file extents to reason about page cache hit rates.</li>
       </ul>
-      <p><strong>Up next:</strong> Chapter 5 examines <em>Input/Output & Device Management</em> — devices, interrupts, buffering, caches, and how drivers connect hardware to the OS.</p>
+      <p><strong>Worked example — Reading <code>/proc/meminfo</code>.</strong> Fields like <em>MemTotal</em>, <em>MemAvailable</em>, <em>Buffers</em>, <em>Cached</em>, <em>SwapTotal</em>, <em>SwapFree</em> tell the system story. Rising <em>Active(file)</em> and <em>Inactive(file)</em> with low <em>Inactive(anon)</em> suggests the kernel can reclaim page cache before swapping anonymous memory.</p>
+      <p><strong>Pitfall.</strong> Blaming the OS for leaks that are actually application-level. If <em>RSS</em> grows while <em>VSZ</em> is stable and <em>smaps</em> shows <em>AnonHugePages</em> rising, your allocator might be promoting to huge pages under load; tune the allocator or reuse buffers.</p>
+      <p><em>Takeaway:</em> Observe at two levels: process and system. Correlate application events with RSS/major faults/DTLB misses to find the real limiter.</p>
+    </section>
+
+    <section class="section" id="4-algorithms-compare">
+      <h2>4.6 Compare &amp; Trade-offs: Page Replacement</h2>
+      <p><strong>Why it matters:</strong> Replacement strategy determines which pages survive pressure. Even approximations have distinct behaviors; knowing them helps interpret symptoms and choose mitigations.</p>
+      <p><strong>Plain definitions.</strong> <em>FIFO</em>: evict the oldest page. <em>LRU</em>: evict the least recently used page. <em>Clock</em>: like LRU but with a circular list and reference bits. <em>ARC</em>: adaptively balances recency and frequency. <em>2Q</em>: separate queues for new and frequently used pages.</p>
+      <p><strong>Formal note.</strong> True LRU is expensive (must update order on every access); OSes approximate it with reference/dirty bits and sampled access tracking. The <em>working set</em> model defines the set of pages touched in a recent window; paging performs well when working sets fit.</p>
+      <p><strong>Compare: Replacement algorithms</strong></p>
+      <table>
+        <thead><tr><th>Algorithm</th><th>Meta kept</th><th>Overhead</th><th>Strength</th><th>Weakness</th><th>When it shines</th></tr></thead>
+        <tbody>
+          <tr><td>FIFO</td><td>Queue order</td><td>Low</td><td>Simple</td><td>Belady anomaly; ignores frequency</td><td>Streaming with little reuse</td></tr>
+          <tr><td>LRU</td><td>Recency ordering</td><td>High (exact), Medium (approx)</td><td>Good for recency-heavy workloads</td><td>Costly to maintain precisely</td><td>Interactive workloads with locality</td></tr>
+          <tr><td>Clock</td><td>Ref bit per page</td><td>Low</td><td>Good LRU approximation</td><td>Needs hardware ref bits</td><td>General-purpose kernels</td></tr>
+          <tr><td>2Q</td><td>Two queues (new/hot)</td><td>Medium</td><td>Prevents one-pass pollution</td><td>Parameter tuning</td><td>Mixed streaming + reuse</td></tr>
+          <tr><td>ARC</td><td>Two LRU + ghosts</td><td>Medium–High</td><td>Adapts to workload</td><td>Complexity, patents (historically)</td><td>Cache servers, DB buffers</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Trade-offs beyond algorithms.</strong> <em>Huge pages</em> reduce TLB misses for large scans but may worsen memory waste; <em>compressed RAM</em> (zswap/zram) trades CPU for reduced I/O; <em>prefetching</em> guesses about future use; <em>mlock</em> pins pages to avoid paging but risks starving others.</p>
+      <p><em>Takeaway:</em> Choose mitigation to fit the pattern: if streaming trashes cache, use 2Q/ARC-like approaches; if random access dominates, optimize data layout to cluster hot items.</p>
+    </section>
+
+    <section class="section" id="4-lab-exercise">
+      <h2>4.7 Lab Exercise — Page Replacement Simulator</h2>
+      <p><strong>Why it matters:</strong> Implementing a simulator makes replacement behavior concrete. You will see how hit/miss rates change with cache size and policy.</p>
+      <p><strong>Task.</strong> Write a Python script that reads a sequence of page references (integers) and simulates FIFO and LRU under a given frame budget. Report hit ratio and a simple timeline of evictions.</p>
+      <pre data-lang="python"><code>from collections import deque, OrderedDict
+
+def simulate_fifo(refs, frames):
+    cache, in_cache, hits, evictions = deque(), set(), 0, []
+    for t, p in enumerate(refs):
+        if p in in_cache:
+            hits += 1
+        else:
+            if len(cache) == frames:
+                victim = cache.popleft()
+                in_cache.remove(victim)
+                evictions.append((t, victim))
+            cache.append(p); in_cache.add(p)
+    return hits, evictions
+
+# LRU using OrderedDict to track recency
+
+def simulate_lru(refs, frames):
+    od, hits, evictions = OrderedDict(), 0, []
+    for t, p in enumerate(refs):
+        if p in od:
+            hits += 1
+            od.move_to_end(p)
+        else:
+            if len(od) == frames:
+                victim, _ = od.popitem(last=False)
+                evictions.append((t, victim))
+            od[p] = None
+    return hits, evictions
+
+if __name__ == "__main__":
+    refs = [1,2,3,4,1,2,5,1,2,3,4,5]
+    frames = 3
+    fh, fe = simulate_fifo(refs, frames)
+    lh, le = simulate_lru(refs, frames)
+    print(f"FIFO hits={fh} evictions={fe}")
+    print(f"LRU  hits={lh} evictions={le}")
+</code></pre>
+      <p><strong>Experiment ideas.</strong> Vary frame count and note when FIFO exhibits Belady’s anomaly (more frames but worse performance). Feed locality-heavy traces (e.g., repeated small loops) and see LRU dominate; feed streaming traces and see both perform similarly.</p>
+      <p><strong>Extension.</strong> Add a Clock policy with a reference bit and a hand pointer. Add a warm-up period, and track working-set size over time to visualize thrashing.</p>
+      <p><em>Takeaway:</em> Even simple simulations reveal why OSes prefer approximate-LRU policies and why workload shape matters.</p>
+    </section>
+
+    <section class="section" id="4-practical-tuning">
+      <h2>4.8 Practical Tuning &amp; Patterns</h2>
+      <p><strong>Why it matters:</strong> Small, informed tweaks can eliminate wasted memory and remove pathological paging.</p>
+      <ul>
+        <li><strong>Allocator choices.</strong> For C/C++, behavior differs across <em>glibc malloc</em>, <em>jemalloc</em>, and <em>tcmalloc</em>. Some reduce fragmentation and cache misses; others favor per-thread arenas for scalability. Measure with your workload.</li>
+        <li><strong>Pool and reuse.</strong> Reuse buffers to avoid constant allocate/free churn. This reduces page faults and fragmentation and can improve cache warmth.</li>
+        <li><strong>Pin what must not page.</strong> Real-time threads can <code>mlock</code> critical buffers to avoid paging delays. Use sparingly; pinned pages are unavailable to others.</li>
+        <li><strong>Use huge pages judiciously.</strong> For large in-memory datasets (e.g., DB buffer pools), huge pages reduce TLB misses. For small, fragmented heaps, they may waste memory.</li>
+        <li><strong>First-touch NUMA policy.</strong> Start worker threads before allocating; ensure each thread touches (initializes) the memory it will use so pages are local to the right NUMA node.</li>
+        <li><strong>Memory-mapped I/O.</strong> Prefer <code>mmap</code> for large sequential file access; it leverages the page cache and reduces copies. For small random reads, explicit <code>pread</code> with read-ahead disabled may be better.</li>
+        <li><strong>Latency-critical paths.</strong> Avoid on-demand allocations; preallocate and reuse. Consider <code>madvise</code> hints (<code>WILLNEED</code>, <code>DONTNEED</code>, <code>SEQUENTIAL</code>, <code>RANDOM</code>) to guide the kernel’s readahead and eviction.</li>
+      </ul>
+      <p><strong>Pitfall.</strong> Overusing <code>mlockall</code> to “solve” latency. It can lead to global memory pressure and system instability. Targeted <code>mlock</code> on a minimal set of pages is safer.</p>
+      <p><em>Takeaway:</em> Tune where the OS offers hints; keep the default policies for the rest. Measure before and after.</p>
+    </section>
+
+    <section class="section" id="4-resources">
+      <h2>Resources</h2>
+      <ul class="resource-list">
+        <li class="item"><span>Silberschatz, Galvin, Gagne — <em>Operating System Concepts</em></span><span class="meta">Chapters on memory management and VM provide canonical definitions. (Paid)</span></li>
+        <li class="item"><span>Remzi &amp; Andrea Arpaci-Dusseau — <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces</a></span><span class="meta">Free, excellent narrative on paging, TLBs, and VM with labs.</span></li>
+        <li class="item"><span>Berkeley CS 162 — <a class="external" href="https://cs162.org/" target="_blank">Memory management lectures</a></span><span class="meta">Lecture notes + projects that reinforce VM and replacement.</span></li>
+        <li class="item"><span>Linux man-pages &amp; kernel docs</span><span class="meta">References for <code>mmap</code>, <code>mlock</code>, <code>madvise</code>, <code>proc</code>, and <code>numa</code> controls.</span></li>
+      </ul>
+    </section>
+
+    <section class="section" id="4-recap-next">
+      <h2>Recap &amp; Next Steps</h2>
+      <ul>
+        <li><strong>Recap:</strong> Virtual memory gives each process a private, sparse address space with protection; the MMU and TLB make translation fast.</li>
+        <li><strong>Recap:</strong> Paging dominates general-purpose OSes; segmentation is now mostly conceptual or platform-specific.</li>
+        <li><strong>Recap:</strong> Replacement policies approximate LRU and rely on locality; thrashing signals a working set larger than RAM.</li>
+        <li><strong>Recap:</strong> Tools like <code>smaps</code>, <code>vmstat</code>, and hardware counters turn mystery into measurements.</li>
+        <li><strong>Next:</strong> Chapter 05 explores filesystems and storage—how names map to blocks, how metadata and journals protect data, and how mounting exposes devices to userspace.</li>
+      </ul>
     </section>
 
     <nav class="next-prev">
-      <a href="chapters/ch03.html" rel="prev">Previous: Memory Management Basics</a>
-      <a href="chapters/ch05.html" rel="next">Next: Input/Output & Device Management</a>
+      <a class="prev" href="chapters/ch03.html" rel="prev">← Prev: Chapter 03 — Processes, Threads & Scheduling</a>
+      <a class="next" href="chapters/ch05.html" rel="next">Next → Chapter 05: File Systems & Storage Management</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for page location)
-    - [x] <base> present & correct
-    - [x] Canonical nav verbatim; active link correct
-    - [x] Pager prev/next valid (ch03 ↔ ch05)
-    - [x] Sections meet Depth minima
-    - [x] ≥8 glossary terms via <abbr>
-    - [x] Practice 3–5 with criteria; Mastery 5–7 with answers
-
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager prev→ch03, next→ch05
+    - [x] Order: Hero → Numbered Sections → Resources → Recap
+    - [x] ≥1,800 words of prose across sections; headings H1→H2; IDs prefixed 4.*
+    - [x] No external images used; Image Link Audit not required for this chapter
+    - [x] Head/meta complete; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>

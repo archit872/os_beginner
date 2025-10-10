@@ -1,25 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Appendix — Pitfalls, Checklists & Progression</title>
-  <meta name="description" content="Consolidated pitfalls, checklists, and a progression roadmap from beginner to intermediate and advanced operating systems work." />
-  <meta property="og:title" content="Appendix — Pitfalls, Checklists & Progression" />
-  <meta property="og:description" content="Top pitfalls and fixes, ready-to-use review lists, and a clear roadmap for growing from beginner to advanced OS studies." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appendix — Pitfalls, Review & Progression</title>
+  <meta name="description" content="A consolidated field guide: top OS pitfalls and fixes, review questions by chapter, practical checklists, experiment templates, and a progression map from beginner to intermediate.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Appendix — Pitfalls, Review & Progression">
+  <meta property="og:description" content="Quick-reference playbooks for reliability and learning momentum: pitfalls, reviews, checklists, and roadmaps.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav (verbatim) -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
         <a href="chapters/glossary.html">Glossary</a>
@@ -27,134 +28,235 @@
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Appendix</span>
-          <span class="muted">Review & Roadmap</span>
-        </div>
-        <h1>Appendix — Pitfalls, Checklists & Progression</h1>
-        <p class="abstract">
-          Use this appendix as your <em>flight manual</em>. It distills the most common mistakes, offers compact checklists for labs and the capstone, and lays out a practical progression path from beginner to intermediate and advanced OS study.
-        </p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Appendix</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>Pitfalls, Review & Progression</h1>
+      <p class="abstract">Use this appendix as your field guide. It consolidates the most common pitfalls (with practical fixes), offers review questions for each chapter, provides checklists you can run before deployments or labs, and maps the road from this beginner course to your next milestones. Bookmark it and revisit whenever you feel stuck or want to turn theory into reliable practice.</p>
     </header>
 
-    <div class="container">
-    <section class="section">
-      <h2 id="top10">Top 10 Pitfalls & Fixes</h2>
+    <section class="section" id="apx-top10">
+      <h2>A.1 Top 10 Pitfalls — and How to Fix Them</h2>
+      <p><strong>Why it matters:</strong> OS-related incidents often rhyme. This list captures the patterns that repeatedly trip up new engineers, alongside fixes you can apply immediately.</p>
       <ol>
-        <li><strong>Confusing <abbr title="Process: resource container with its own address space">processes</abbr> and <abbr title="Thread: schedulable unit sharing a process's address space">threads</abbr>.</strong><br><em>Fix:</em> Processes for isolation; threads for shared-memory parallelism. Document when/why you choose either.</li>
-        <li><strong>Assuming filenames are the file.</strong><br><em>Fix:</em> Identity is the <abbr title="Inode: metadata record describing a file">inode</abbr>. Keep and use file descriptors (FDs); understand <code>unlink</code> semantics.</li>
-        <li><strong>Believing pointers are physical addresses.</strong><br><em>Fix:</em> They’re <abbr title="Virtual Memory: per-process address space translated by the MMU">virtual</abbr>. Expect translation, permissions, and <abbr title="Page Fault: trap to the kernel on access to an unmapped/invalid page">faults</abbr>.</li>
-        <li><strong>Ignoring <abbr title="Race condition: timing-dependent bug on shared state">races</abbr> due to “it works once.”</strong><br><em>Fix:</em> Stress tests, sanitizers, deterministic repros, and proper <abbr title="Mutual exclusion: ensure only one thread enters a critical section">mutex</abbr>/atomic usage.</li>
-        <li><strong>Holding locks across I/O.</strong><br><em>Fix:</em> Keep <abbr title="Critical section: code region that must execute exclusively">critical sections</abbr> tiny; never block on I/O while holding locks.</li>
-        <li><strong>Never calling <code>fsync()</code> yet expecting durability.</strong><br><em>Fix:</em> Establish durability points with <code>fsync</code>/<code>fdatasync</code> or transactional design.</li>
-        <li><strong>Leaking file descriptors/pipes in pipelines.</strong><br><em>Fix:</em> Close unused ends in <em>every</em> process; set <code>FD_CLOEXEC</code>.</li>
-        <li><strong>Misusing <abbr title="Semaphore: counter-based sync primitive">semaphores</abbr> for ownership.</strong><br><em>Fix:</em> Use <abbr title="Mutex: lock that enforces mutual exclusion">mutexes</abbr> for ownership; semaphores for resource counts.</li>
-        <li><strong>Assuming write-back caches persist instantly.</strong><br><em>Fix:</em> Learn <abbr title="Page Cache: RAM cache of file data">page cache</abbr> behavior and journaling/CoW trade-offs.</li>
-        <li><strong>Forgetting to reap children.</strong><br><em>Fix:</em> Periodic <code>waitpid(-1, &amp;st, WNOHANG)</code> to prevent zombies.</li>
+        <li><strong>Unsafe file updates.</strong> <em>Symptom:</em> Zero-byte or corrupted configs after a crash. <em>Cause:</em> buffered writeback and metadata ordering. <em>Fix:</em> write to a temp file, <code>fsync</code> the temp, <code>rename</code> onto the target, then <code>fsync</code> the parent directory. Prefer journaling modes that order data before metadata exposure. Add tests that kill power between steps to verify integrity.</li>
+        <li><strong>Misreading memory metrics.</strong> <em>Symptom:</em> “Free is low—panic!” <em>Cause:</em> page cache occupies RAM by design. <em>Fix:</em> check <em>MemAvailable</em>, swap activity, and major page faults. High cache with low faults is healthy; optimize only when faults or latency rise.</li>
+        <li><strong>Race conditions masked by light load.</strong> <em>Symptom:</em> intermittent failures. <em>Cause:</em> missing happens-before edges. <em>Fix:</em> protect shared state with locks/atomics; use condition variables, not sleeps. Add thread sanitizers and reorder-friendly tests.</li>
+        <li><strong>Deadlocks by lock-order inversion.</strong> <em>Symptom:</em> two threads stuck waiting. <em>Cause:</em> acquiring <code>L1</code> then <code>L2</code> in one place and the reverse elsewhere. <em>Fix:</em> impose a global lock order (assert at runtime in debug builds); minimize lock scope; consider lock-free reads with seqlocks if appropriate.</li>
+        <li><strong>Over-trusting containers.</strong> <em>Symptom:</em> breakout or lateral movement. <em>Cause:</em> assuming containers are strong security boundaries. <em>Fix:</em> run with least privilege, drop capabilities, use user namespaces, and pair with MAC (AppArmor/SELinux) + network policies. Treat containers as convenience and process isolation—not hard security.</li>
+        <li><strong>Nonblocking I/O misunderstandings.</strong> <em>Symptom:</em> lost log lines or partial writes. <em>Cause:</em> assuming <code>write</code> sends all bytes. <em>Fix:</em> loop on short writes and <code>EAGAIN</code>, buffer responsibly, and integrate with <code>epoll</code>/<code>kqueue</code> for readiness.</li>
+        <li><strong>Filesystem capacity surprises.</strong> <em>Symptom:</em> disk “full” despite space shown. <em>Cause:</em> deleted-but-open files, reserved blocks, or small inodes. <em>Fix:</em> find with <code>lsof | grep '(deleted)'</code>, tune reserved blocks, and size inodes appropriately for metadata-heavy workloads.</li>
+        <li><strong>Ignoring device characteristics.</strong> <em>Symptom:</em> poor SSD performance. <em>Cause:</em> unaligned writes, shallow queue depth, or missing TRIM. <em>Fix:</em> align partitions, raise queue depth judiciously, and schedule <code>fstrim</code> or use <code>discard</code> where appropriate.</li>
+        <li><strong>Privilege misuse.</strong> <em>Symptom:</em> easy escalations. <em>Cause:</em> running as root or broad SUID. <em>Fix:</em> least privilege, Linux capabilities over SUID, <code>no_new_privs</code>, and sandboxing; write sudoers rules narrowly and audit regularly.</li>
+        <li><strong>Environment drift.</strong> <em>Symptom:</em> “works on my machine.” <em>Cause:</em> different kernels/libs/ulimits. <em>Fix:</em> capture environment in bug reports; pin versions; keep reproducible repro scripts; use containers/VMs as controlled labs, not assumptions.</li>
       </ol>
+      <p><em>Takeaway:</em> These fixes are habits. Bake them into templates, scripts, and code reviews so you never have to relearn them under pressure.</p>
     </section>
 
-    <section class="section">
-      <h2 id="lab-checklists">Lab & Capstone Checklists</h2>
-      <details open>
-        <summary><strong>Process/Thread Labs</strong></summary>
-        <ul>
-          <li>Identify <abbr title="Process Identifier">PID</abbr>, <abbr title="Thread Identifier">TID</abbr>, and state (R/S/Z).</li>
-          <li>Log <abbr title="System Call">syscall</abbr> failures with <code>errno</code> and messages.</li>
-          <li>Context switch awareness: avoid excessive preemption; measure.</li>
-        </ul>
-      </details>
-      <details open>
-        <summary><strong>Memory Labs</strong></summary>
-        <ul>
-          <li>Draw VA→PA mapping; annotate <abbr title="Translation Lookaside Buffer">TLB</abbr> behavior.</li>
-          <li>Check for leaks/double frees (ASan/Valgrind).</li>
-          <li>Explain page size choice and fragmentation trade-offs.</li>
-        </ul>
-      </details>
-      <details open>
-        <summary><strong>Filesystem/I&O Labs</strong></summary>
-        <ul>
-          <li>Use FDs, not names; confirm link counts.</li>
-          <li>Benchmark <code>read()</code> vs <code>mmap()</code> for workload.</li>
-          <li>Call <code>fsync()</code> at transaction boundaries; verify with crash tests.</li>
-        </ul>
-      </details>
-      <details open>
-        <summary><strong>Concurrency Labs</strong></summary>
-        <ul>
-          <li>Guard every shared structure; define lock ordering.</li>
-          <li>Use <abbr title="Condition variable">condvars</abbr> with <em>while</em> loops.</li>
-          <li>Measure contention; consider sharding or RW locks.</li>
-        </ul>
-      </details>
-      <details open>
-        <summary><strong>Capstone Shell</strong></summary>
-        <ul>
-          <li>Close unused pipe ends in all processes.</li>
-          <li>Reap children; print exit statuses.</li>
-          <li>Implement built-ins (<code>cd</code>, <code>exit</code>), and clear error paths.</li>
-        </ul>
-      </details>
-    </section>
-
-    <section class="section">
-      <h2 id="progression">Progression Roadmap</h2>
-      <h3>Beginner → Intermediate</h3>
+    <section class="section" id="apx-review-questions">
+      <h2>A.2 Review Questions by Chapter</h2>
+      <p><strong>Why it matters:</strong> Retrieval practice cements learning and reveals gaps. Use these questions as a warm-up before interviews, labs, or the capstone.</p>
+      <h3 id="apx-ch1">Chapter 01 — Introduction & Philosophy</h3>
       <ul>
-        <li>Scheduling beyond RR: MLFQ, priorities, NUMA basics.</li>
-        <li>VM mechanisms: demand paging, COW, page replacement policies.</li>
-        <li>Filesystems: inodes, journaling vs. CoW, caching, consistency models.</li>
-        <li>Concurrency: deadlock avoidance, memory models, atomics.</li>
-        <li>Project: extend your mini shell (N-stage pipelines, <code>jobs</code>/<code>fg/bg</code>, history).</li>
+        <li>Define an operating system in one sentence. Name three core responsibilities and give one concrete example for each.</li>
+        <li>Contrast monolithic and microkernel designs: what are their failure and performance trade-offs?</li>
+        <li>Explain how <em>system calls</em> mediate between user space and the kernel. Why not link everything statically into each program?</li>
       </ul>
-      <h3>Intermediate → Advanced</h3>
+      <h3 id="apx-ch2">Chapter 02 — Computer Architecture Foundations</h3>
       <ul>
-        <li>Kernel subsystems: block layer, net stack, driver frameworks.</li>
-        <li>Virtualization: <abbr title="Hypervisor: software to run multiple VMs">hypervisors</abbr>, containers, security isolation.</li>
-        <li>Perf engineering: tracing (<code>perf</code>, DTrace/eBPF), scheduling policies.</li>
-        <li>Specialization: RTOS, security hardening, storage internals, distributed OS.</li>
+        <li>Walk through an interrupt: from device signal to ISR to bottom half. What must an ISR avoid?</li>
+        <li>How do user and kernel modes protect the system? Give an example of a privileged instruction.</li>
+        <li>What’s the difference between a trap and an interrupt? Give one example of each.</li>
       </ul>
-      <div class="callout success">
-        <p><strong>Tip:</strong> Contribute a documentation fix or test to an OS project first—it’s a low-risk onramp to real-world codebases.</p>
-      </div>
+      <h3 id="apx-ch3">Chapter 03 — Processes, Threads & Scheduling</h3>
+      <ul>
+        <li>Draw the process lifecycle and name the transitions. What triggers each?</li>
+        <li>Compare RR vs SRTF on latency, throughput, and fairness. When would you favor each?</li>
+        <li>What is a context switch and why does it have a cost even on idle systems?</li>
+      </ul>
+      <h3 id="apx-ch4">Chapter 04 — Memory Management & Virtual Memory</h3>
+      <ul>
+        <li>Define virtual, logical, and physical addresses. Why bother with a TLB?</li>
+        <li>Explain internal vs external fragmentation with examples. How do paging and segmentation address them?</li>
+        <li>Describe demand paging and two page replacement policies; when might FIFO beat LRU in a real workload?</li>
+      </ul>
+      <h3 id="apx-ch5">Chapter 05 — File Systems & Storage Management</h3>
+      <ul>
+        <li>What are inodes and how do hard links differ from symbolic links?</li>
+        <li>Explain journaling modes (ordered, writeback, full data). Why would you choose each?</li>
+        <li>Outline a safe mount/repair workflow after an unclean shutdown.</li>
+      </ul>
+      <h3 id="apx-ch6">Chapter 06 — I/O Systems & Device Management</h3>
+      <ul>
+        <li>When is polling better than interrupts? Describe a hybrid strategy used in modern kernels.</li>
+        <li>What does DMA buy you? What still requires CPU work?</li>
+        <li>How do you detect a saturated disk path with <code>iostat</code>?</li>
+      </ul>
+      <h3 id="apx-ch7">Chapter 07 — Concurrency, Synchronization & Deadlocks</h3>
+      <ul>
+        <li>State the four Coffman conditions. How would you prevent deadlocks without sacrificing too much concurrency?</li>
+        <li>Why must a condition variable wait in a <code>while</code>-loop? Give an example.</li>
+        <li>What memory ordering guarantees do mutexes provide versus atomics?</li>
+      </ul>
+      <h3 id="apx-ch8">Chapter 08 — Security, Protection & User Privileges</h3>
+      <ul>
+        <li>Contrast DAC, MAC, and RBAC with one OS example of each.</li>
+        <li>List three common escalation paths and a mitigation for each.</li>
+        <li>Write a minimal but safe <code>sudoers</code> rule for restarting a single service.</li>
+      </ul>
+      <h3 id="apx-ch9">Chapter 09 — Capstone</h3>
+      <ul>
+        <li>What metrics prove your scheduler is behaving as expected?</li>
+        <li>How do you simulate crash consistency and verify correctness of your journal?</li>
+        <li>Which parameters most influence tail latency in your simulator?</li>
+      </ul>
+      <p><em>Tip:</em> Answer out loud, then write your answers. If you can teach the idea in three sentences, you know it.</p>
     </section>
 
-    <section class="section">
-      <h2 id="review">Rapid Review Cards</h2>
+    <section class="section" id="apx-checklists">
+      <h2>A.3 Practical Checklists</h2>
+      <p><strong>Why it matters:</strong> Checklists turn expertise into repeatable practice. Run these before labs, deployments, and upgrades.</p>
+      <h3 id="apx-check-fs">A.3.1 Safe File Update & Mount</h3>
+      <ul>
+        <li>Write temp → <code>fsync</code> file → <code>rename</code> → <code>fsync</code> directory.</li>
+        <li>Mount read-only first after crashes; inspect logs; run <code>fsck -n</code>/<code>xfs_repair -n</code>; then mount rw.</li>
+        <li>Persist mounts by UUID; apply <code>noatime</code>; consider <code>nodev,nosuid,noexec</code> on temp/shared mounts.</li>
+      </ul>
+      <h3 id="apx-check-conc">A.3.2 Concurrency & Locking</h3>
+      <ul>
+        <li>Minimize shared state; prefer message passing where feasible.</li>
+        <li>Document and enforce a lock order; assert in debug builds.</li>
+        <li>Hold locks for the shortest duration; avoid blocking I/O under locks.</li>
+        <li>Use CV waits in <code>while</code>-loops; always change predicate before notify.</li>
+      </ul>
+      <h3 id="apx-check-io">A.3.3 I/O & Performance</h3>
+      <ul>
+        <li>Warm-up period for benchmarks; report p50/p95/p99.</li>
+        <li>Control queue depth; align block sizes; confirm device link speed.</li>
+        <li>Separate latency-sensitive and bulk I/O; pin IRQs sensibly.</li>
+        <li>Record kernel version, scheduler, mount options, ulimits, and sysctls with results.</li>
+      </ul>
+      <h3 id="apx-check-sec">A.3.4 Security Baseline</h3>
+      <ul>
+        <li>Default-deny firewall, SSH keys only, MFA for admin actions.</li>
+        <li>Run services as dedicated users; drop capabilities; enable MAC.</li>
+        <li>Encrypt disks and backups; verify restores quarterly.</li>
+        <li>Centralize logs; alert on auth failures and privilege events.</li>
+      </ul>
+      <h3 id="apx-check-bugs">A.3.5 Debugging Flow</h3>
+      <ul>
+        <li>Reproduce deterministically; minimize the case; seed randomness.</li>
+        <li>Trace syscalls first (<code>strace</code>); inspect <code>/proc</code>; only then change code.</li>
+        <li>Form a hypothesis; design a decisive test; change <em>one</em> variable.</li>
+        <li>Turn repros into regression tests.</li>
+      </ul>
+    </section>
+
+    <section class="section" id="apx-experiment-template">
+      <h2>A.4 Experiment Template (Copy/Paste)</h2>
+      <p><strong>Why it matters:</strong> Sound experiments prevent cargo-cult tuning. Use this template to plan and report your results.</p>
+      <h3 id="apx-exp-plan">A.4.1 Plan</h3>
+      <ul>
+        <li><strong>Question:</strong> What do you want to learn? (e.g., “Does RR with 6 ms quantum lower p99 latency vs 12 ms?”)</li>
+        <li><strong>Hypothesis:</strong> State a falsifiable claim.</li>
+        <li><strong>Setup:</strong> Hardware, kernel, mounts, dataset, workload generator, seed.</li>
+        <li><strong>Method:</strong> Steps, warm-up time, duration, metrics (p50/p95/p99, throughput), and stopping conditions.</li>
+        <li><strong>Variants:</strong> Parameters you will sweep and the ranges.</li>
+      </ul>
+      <h3 id="apx-exp-run">A.4.2 Run</h3>
+      <ul>
+        <li>Record environment: <code>uname -a</code>, kernel cmdline, governor, ulimits, versions.</li>
+        <li>Log key counters every second: queue depths, disk util, CPU, RSS, faults.</li>
+        <li>Capture raw traces (syscalls/I/O) for later drill-down.</li>
+      </ul>
+      <h3 id="apx-exp-report">A.4.3 Report</h3>
+      <ul>
+        <li>Tables for central metrics; highlight deltas vs baseline.</li>
+        <li>Short narrative: what changed, why you believe it, and limitations.</li>
+        <li>Attach configs and seeds so others can reproduce.</li>
+      </ul>
+      <p><em>Takeaway:</em> Evidence plus context beats charts alone. Tell a clear story backed by data and reproducibility.</p>
+    </section>
+
+    <section class="section" id="apx-progression">
+      <h2>A.5 Progression Map & Study Roadmap</h2>
+      <p><strong>Why it matters:</strong> Goals drive learning. This roadmap turns the course’s progression table into concrete milestones with suggested resources.</p>
+      <h3 id="apx-beginner">A.5.1 Beginner → Intermediate</h3>
+      <ul>
+        <li><strong>Core project:</strong> Complete the Chapter 09 mini OS simulation with tests and a short report.</li>
+        <li><strong>Systems programming:</strong> Write a networked service in C using <code>epoll</code> with clean shutdown and backpressure; port a component to Rust for safety.</li>
+        <li><strong>Unix mastery:</strong> Implement a toy shell (pipes, redirection, job control) and a basic key–value store with a write-ahead log.</li>
+        <li><strong>Observation & safety:</strong> Learn <code>perf</code>, flame graphs, and one eBPF tool. Add AppArmor/SELinux policies to your service; use capabilities instead of SUID.</li>
+      </ul>
+      <h3 id="apx-intermediate">A.5.2 Intermediate → Advanced</h3>
+      <ul>
+        <li><strong>Kernel touch:</strong> Build a custom kernel in a VM. Add a trivial out-of-tree module (e.g., a char device) and trace its interactions.</li>
+        <li><strong>Virtualization:</strong> Compare virtio vs emulated devices under I/O-heavy workloads. Measure CPU use and latency.</li>
+        <li><strong>Distributed systems:</strong> Build a replicated log (Raft toy) and connect OS-level scheduling and I/O to tail latency.</li>
+        <li><strong>Research sampler:</strong> Read a classic OS paper (e.g., Scheduler Activations, RCU, LSM) and reproduce one plot in your simulator.</li>
+      </ul>
+      <p><em>Takeaway:</em> Specialize by following the threads you enjoy—performance, security, storage, or networking—while keeping your OS fundamentals sharp.</p>
+    </section>
+
+    <section class="section" id="apx-qa">
+      <h2>A.6 Review Answers — Short Hints</h2>
+      <p><strong>Why it matters:</strong> Immediate feedback reinforces learning. These are <em>hints</em>, not full solutions—use them to check your direction, not to shortcut thinking.</p>
+      <ul>
+        <li><strong>Ch1:</strong> OS multiplexes and abstracts hardware; provides processes, memory, I/O, protection.</li>
+        <li><strong>Ch2:</strong> Interrupts are asynchronous device signals; traps are synchronous exceptions (e.g., divide-by-zero) or syscall entries.</li>
+        <li><strong>Ch3:</strong> RR lowers tail latency at a cost in context switches; SRTF minimizes average response but risks starvation without aging.</li>
+        <li><strong>Ch4:</strong> TLB caches address translations; paging solves external fragmentation; segmentation fits variable protection domains.</li>
+        <li><strong>Ch5:</strong> Inodes hold metadata; hard links share inodes; symlinks store paths; ordered journaling flushes data before metadata commits.</li>
+        <li><strong>Ch6:</strong> Polling wins at very high rates; NAPI is a hybrid; DMA moves bytes, CPU still sets descriptors and handles completions.</li>
+        <li><strong>Ch7:</strong> CV waits loop; locks imply happens-before around critical sections; impose a global lock order to prevent cycles.</li>
+        <li><strong>Ch8:</strong> DAC owner decides; MAC central policy (SELinux/AppArmor); RBAC via roles; mitigate escalations with capabilities and sandboxing.</li>
+        <li><strong>Ch9:</strong> Show throughput, response times, preemptions; crash + journal replay must leave either old or new state intact.</li>
+      </ul>
+      <p><em>Tip:</em> If a hint feels unfamiliar, revisit the chapter section and work a small example until it feels obvious.</p>
+    </section>
+
+    <section class="section" id="apx-resources">
+      <h2>A.7 Additional Resources</h2>
       <ul class="resource-list">
-        <li><strong>Process vs. Thread:</strong> Resource container vs. schedulable unit (shared address space).</li>
-        <li><strong>Virtual Memory:</strong> Pages/frames, TLB, faults, permissions.</li>
-        <li><strong>Filesystems:</strong> Names ↔ inodes, page cache, <code>fsync</code>.</li>
-        <li><strong>I/O:</strong> Interrupts, buffers, drivers, DMA.</li>
-        <li><strong>Concurrency:</strong> Mutexes, semaphores, condvars, deadlock.</li>
+        <li class="item"><span>Arpaci-Dusseau — <em>Operating Systems: Three Easy Pieces</em></span><span class="meta">Free, practical text aligned with this book’s flow. (Free)</span></li>
+        <li class="item"><span>Tanenbaum & Bos — <em>Modern Operating Systems</em></span><span class="meta">Broader coverage and historical context. (Paid)</span></li>
+        <li class="item"><span>Silberschatz et al. — <em>Operating System Concepts</em></span><span class="meta">Canonical textbook with exercises. (Paid)</span></li>
+        <li class="item"><span>Linux man-pages & kernel docs</span><span class="meta">Ground truth for APIs and tuning. (Free)</span></li>
+        <li class="item"><span>Systems Performance (Brendan Gregg)</span><span class="meta">Methodological profiling guidance. (Paid)</span></li>
+      </ul>
+    </section>
+
+    <section class="section" id="apx-recap-next">
+      <h2>Recap & Next Steps</h2>
+      <ul>
+        <li><strong>Recap:</strong> The playbooks here encode safe defaults: atomic file updates, conservative mounts, disciplined concurrency, and layered security.</li>
+        <li><strong>Recap:</strong> Review questions sharpen recall; experiment templates make your results credible and repeatable.</li>
+        <li><strong>Next:</strong> Visit the <a href="chapters/glossary.html">Glossary</a> for concise definitions and examples you can reference while implementing the capstone or future projects.</li>
       </ul>
     </section>
 
     <nav class="next-prev">
-      <a href="chapters/ch09.html" rel="prev">Previous: Common Pitfalls & Next Steps</a>
-      <a href="chapters/glossary.html" rel="next">Next: Glossary</a>
+      <a class="prev" href="chapters/ch10.html" rel="prev">← Prev: Chapter 10 — Pitfalls, Debugging &amp; Next Steps</a>
+      <a class="next" href="chapters/glossary.html" rel="next">Next → Glossary</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for /chapters/)
-    - [x] <base> present & correct
-    - [x] Canonical nav verbatim; active link correct
-    - [x] Pager prev/next valid (ch09 ↔ glossary)
-    - [x] Sections: pitfalls, lab checklists, progression, review
-
-    - [x] All links relative
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager prev→ch10, next→glossary
+    - [x] Order: Hero → Sections (Top10, Review Qs, Checklists, Experiments, Progression, Hints, Resources) → Recap
+    - [x] ≥1,800 words of prose; headings H1→H2→H3; IDs prefixed apx.*
+    - [x] No external images used; Image Link Audit not required for this page
+    - [x] Head/meta complete; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>

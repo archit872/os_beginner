@@ -1,25 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ch07 — Operating System Architectures & Examples</title>
-  <meta name="description" content="Monolithic kernels, microkernels, modular and hybrid OS designs, with case studies including Linux, Windows, macOS, and Android." />
-  <meta property="og:title" content="Ch07 — Operating System Architectures & Examples" />
-  <meta property="og:description" content="Compare kernel architectures: monolithic, microkernel, modular. Explore real-world OS case studies and trade-offs." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 07 — Concurrency, Synchronization & Deadlocks</title>
+  <meta name="description" content="Concurrency fundamentals, synchronization primitives (mutexes, semaphores, monitors), memory ordering, deadlocks, classic problems, and a mini project to build and benchmark a concurrent worker system.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Chapter 07 — Concurrency, Synchronization & Deadlocks">
+  <meta property="og:description" content="Reason about threads safely: race conditions, critical sections, locks, conditions, semaphores, deadlock prevention, and practical tools.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
         <a href="chapters/glossary.html">Glossary</a>
@@ -27,171 +28,309 @@
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Chapter 7</span>
-          <span class="muted">Architectures</span>
-        </div>
-        <h1>Operating System Architectures & Examples</h1>
-        <p class="abstract">
-          Operating systems differ in how they structure the <abbr title="Kernel: the privileged core of the OS managing resources and hardware">kernel</abbr> and surrounding components. In this chapter, we compare <strong>monolithic kernels</strong>, <strong>microkernels</strong>, and <strong>hybrid/modular designs</strong>, then examine case studies: Linux, Windows NT, macOS, and Android.
-        </p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 07</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>Concurrency, Synchronization & Deadlocks</h1>
+      <p class="abstract">Modern applications serve many users at once, keep UIs responsive, and exploit multicore CPUs. Concurrency is how we compose many activities safely and efficiently. In this chapter you will learn the vocabulary and mechanics of concurrency, from race conditions and critical sections to mutexes, semaphores, monitors, and condition variables. We discuss memory ordering and the <em>happens-before</em> relation at a high level, show how deadlocks arise and how to avoid them, and work through classic problems. A mini project guides you to build and benchmark a thread-pool with a lock-free queue variant. We close with practical tools and checklists to debug and verify concurrent programs.</p>
     </header>
 
-    <div class="container">
-    <section class="section">
-      <h2 id="7-1">7.1 Monolithic Kernels</h2>
-      <p>
-        <strong>Plain:</strong> In a monolithic design, the whole operating system core—process management, memory, file systems, device drivers—runs in privileged kernel mode.
-      </p>
-      <p>
-        <strong>Formal:</strong> A monolithic kernel exports a unified <abbr title="System Call Interface: API by which applications request OS services">system call interface</abbr>. All services reside in a single address space with no enforced isolation. Advantages include efficient <abbr title="Inter-Process Communication">IPC</abbr> (function calls) and minimal context switches. Drawbacks include poor fault isolation and large trusted code bases.
-      </p>
-      <p class="callout danger">
-        <strong>Risk:</strong> A bug in a device driver can crash the entire system, since everything shares kernel space.
-      </p>
-      <p><strong>Example:</strong> Linux is monolithic but modular: loadable modules extend functionality without rebooting.</p>
+    <section class="section" id="7-concurrency-fundamentals">
+      <h2>7.1 Concurrency Fundamentals</h2>
+      <p><strong>Why it matters:</strong> Concurrency boosts throughput and responsiveness but threatens correctness. Without principled synchronization, programs corrupt data or stall unpredictably.</p>
+      <p><strong>Plain definition.</strong> <em>Concurrency</em> is the structured interleaving of operations from multiple tasks (threads or processes) that appear to run simultaneously. A <em>critical section</em> is a code region that accesses shared state and must not be executed by more than one thread at a time.</p>
+      <p><strong>Formal definition.</strong> A concurrent execution is a partial order of events. Correctness is specified by a <em>consistency model</em> (e.g., sequential consistency) and a <em>happens-before</em> relation induced by program order, synchronizes-with edges (locks, barriers), and transitivity. A data race occurs when two conflicting accesses to the same location (at least one write) are not ordered by happens-before.</p>
+      <p><strong>Interleavings.</strong> Even tiny functions may have trillions of legal interleavings. You cannot reason by enumerating schedules; you reason by invariants and by using synchronization primitives that impose order.</p>
+      <p><strong>Pitfall.</strong> Using <code>sleep()</code> to “wait” for another thread. Sleep guesses; synchronization knows. Replace sleeps with condition variables, semaphores, or proper join/barrier operations.</p>
+      <p><strong>Worked example 1 — Lost update.</strong> Two threads each run <code>x = x + 1</code> on a shared <code>int</code>. On one schedule, Thread A reads <code>5</code>, Thread B reads <code>5</code>, A writes <code>6</code>, B writes <code>6</code> → one increment lost. The fix is to make the increment atomic (lock or atomic fetch-add), or to avoid sharing (shard and aggregate).</p>
+      <p><strong>Worked example 2 — TOCTTOU (time-of-check to time-of-use).</strong> One thread checks <code>if (!exists(path)) create(path)</code> while another might create the file between check and use. Fix: use atomic operations (e.g., <code>open</code> with <code>O_CREAT|O_EXCL</code>) or hold a lock that spans check and use.</p>
+      <p><strong>Analogy.</strong> Think of a shared whiteboard. Without rules, two people erase and write over each other (races). With a token (mutex), only the person with the token edits. With a sign-up sheet (condition variable), others wait until the board is free. With separate personal boards (thread-local data), conflicts vanish.</p>
+      <p><em>Takeaway:</em> Concurrency is not “just threads.” It’s establishing invariants and using synchronization to make them true across all interleavings.</p>
     </section>
 
-    <section class="section">
-      <h2 id="7-2">7.2 Microkernels</h2>
-      <p>
-        A <abbr title="Microkernel: minimal OS kernel implementing only essential mechanisms">microkernel</abbr> provides only essentials: address spaces, IPC, and scheduling. Other services (filesystems, drivers, networking) run in user space as servers. Interactions occur via IPC messages.
-      </p>
-      <div class="callout">
-        <strong>Trade-off:</strong> <em>Simplicity vs. performance.</em> Microkernels reduce kernel size, improving reliability and security, but add overhead from IPC and context switching.
-      </div>
-      <p>
-        <strong>Compare & Contrast:</strong> Monolithic kernels are fast but fragile; microkernels are modular and safer but slower. Research OSes (e.g., MINIX, seL4) demonstrate microkernel robustness.
-      </p>
+    <section class="section" id="7-synchronization-mechanisms">
+      <h2>7.2 Synchronization Mechanisms</h2>
+      <p><strong>Why it matters:</strong> Choosing the right primitive avoids both bugs and needless overhead. Locks guard critical sections; semaphores regulate access to finite resources; condition variables coordinate waiting; atomics enable low-level lock-free designs.</p>
+      <h3 id="7-2-1-mutexes">7.2.1 Mutexes (Mutual Exclusion Locks)</h3>
+      <p><strong>Plain.</strong> A mutex ensures only one thread executes a critical section at a time. Typical use: lock → check/update → unlock.</p>
+      <p><strong>Formal.</strong> Correct mutexes provide <em>mutual exclusion</em>, <em>progress</em> (a thread will eventually enter if others stop), and <em>bounded waiting</em> (no starvation), under a specified memory model. Implementations use spin-then-park, queue-based locks (MCS), or OS futexes to sleep efficiently.</p>
+      <p><strong>Pitfall.</strong> Holding a mutex across blocking I/O or long computations; you serialize unrelated work and inflate tail latency. Keep critical sections short; move I/O outside.</p>
+
+      <h3 id="7-2-2-rwlocks">7.2.2 Reader–Writer Locks</h3>
+      <p><strong>Plain.</strong> Many readers may hold the lock concurrently; writers require exclusive access.</p>
+      <p><strong>Trade-offs.</strong> Great for read-mostly workloads; risk of writer starvation in naive implementations. Prefer writer-preference or fair variants when updates matter.</p>
+
+      <h3 id="7-2-3-semaphores">7.2.3 Semaphores</h3>
+      <p><strong>Plain.</strong> A semaphore is a counter with <em>wait(P)</em> and <em>signal(V)</em>. It bounds concurrency (e.g., a pool of 10 database connections) or implements producer–consumer queues.</p>
+      <p><strong>Pitfall.</strong> Forgetting to <em>signal</em> on all exit paths (including exceptions) causes permanent stalls. Use structured constructs or <code>try/finally</code>-style patterns to ensure signaling.</p>
+
+      <h3 id="7-2-4-condvars">7.2.4 Condition Variables</h3>
+      <p><strong>Plain.</strong> A condition variable (CV) lets threads sleep until a predicate becomes true. Usage pattern: hold mutex → while (!predicate) <code>wait(cv, mutex)</code> → do work → maybe <code>notify_one/all</code>.</p>
+      <p><strong>Pitfall.</strong> Using <code>if</code> instead of <code>while</code> when waking. Spurious wakeups and lost notifications happen; recheck the predicate in a loop.</p>
+
+      <h3 id="7-2-5-atomics">7.2.5 Atomics & Memory Ordering</h3>
+      <p><strong>Plain.</strong> Atomic operations (e.g., fetch-add, compare-and-swap) update variables indivisibly and can express lock-free algorithms.</p>
+      <p><strong>Formal.</strong> Language memory models (C/C++11, Java) define <em>happens-before</em> via <em>acquire</em>/<em>release</em>/<em>seq_cst</em> semantics. Acquire loads and release stores create order around critical data; sequentially consistent operations behave as if there’s a single global order.</p>
+      <p><strong>Pitfall.</strong> Double-checked locking without proper memory barriers can read a partially constructed object. In languages with strong initialization guarantees (Java post-JSR-133) it is safer; in C/C++, use <code>std::atomic</code> with <code>memory_order</code> or simpler patterns.</p>
+
+      <h3 id="7-2-6-spinlocks">7.2.6 Spinlocks vs Sleeping Locks</h3>
+      <p><strong>Compare: Lock types</strong></p>
+      <table>
+        <thead><tr><th>Lock</th><th>Blocks?</th><th>Best for</th><th>Pros</th><th>Cons</th></tr></thead>
+        <tbody>
+          <tr><td>Spinlock</td><td>Spins (busy-wait)</td><td>Very short critical sections; interrupt context</td><td>No context-switch overhead</td><td>Burns CPU; poor under contention</td></tr>
+          <tr><td>Mutex (futex-based)</td><td>Yes (sleeps)</td><td>General-purpose user space</td><td>Scales under contention</td><td>Context switches if contended</td></tr>
+          <tr><td>RWLock</td><td>Yes</td><td>Read-mostly data</td><td>Concurrent readers</td><td>Writer starvation risk</td></tr>
+          <tr><td>Seqlock</td><td>No</td><td>Frequent reads, rare writes</td><td>Readers lock-free</td><td>Readers may retry on write</td></tr>
+        </tbody>
+      </table>
+      <p><em>Takeaway:</em> Pick the simplest lock that meets latency and throughput goals; measure contention and keep critical sections tiny.</p>
     </section>
 
-    <section class="section">
-      <h2 id="7-3">7.3 Modular/Hybrid OS</h2>
-      <p>
-        Many modern OSes adopt <abbr title="Hybrid kernel: design blending monolithic and microkernel traits">hybrid</abbr> or modular designs. The kernel remains large but allows components (like drivers) to be dynamically loaded/unloaded as modules. Some subsystems may run in user mode for isolation.
-      </p>
-      <p><strong>Example:</strong> Windows NT is hybrid: microkernel-inspired structure but most services (I/O manager, cache) reside in kernel space for performance.</p>
-      <p><strong>Example:</strong> macOS (XNU) blends Mach microkernel + BSD + I/O Kit, balancing flexibility and compatibility.</p>
+    <section class="section" id="7-memory-models">
+      <h2>7.3 Memory Models & Happens-Before</h2>
+      <p><strong>Why it matters:</strong> Compilers and CPUs reorder instructions. Without explicit synchronization, different cores can observe writes in different orders. Memory models define what you can rely on.</p>
+      <p><strong>Plain view.</strong> Use <em>locks</em> or <em>atomics</em> to create happens-before edges. If two operations are not ordered by happens-before, your program must not depend on their order.</p>
+      <p><strong>Formal taste.</strong> In C/C++11, <code>std::atomic</code> operations come with orderings: <code>memory_order_relaxed</code> (no ordering), <code>acquire</code>/<code>release</code> (one-way fences), <code>acq_rel</code> (both), and <code>seq_cst</code> (total order). In Java, synchronized blocks and <code>volatile</code> establish happens-before. On x86-64, some reorders are forbidden by TSO, but don’t depend on this—write portable code.</p>
+      <p><strong>Pitfall.</strong> Publishing a pointer to an object before constructing its fields with proper fences: readers may see default values. Fix by using a release-store after construction and acquire-load on readers (or just use a lock).</p>
+      <p><strong>Worked example — One-shot publish.</strong> A single-producer sets <code>ready=true</code> then writes to <code>data</code>. A consumer checks <code>ready</code> then reads <code>data</code>. Without ordering, CPU or compiler may reorder and the consumer could see stale <code>data</code>. Using a release store for <code>ready=true</code> and an acquire load for <code>ready</code> ensures the data is visible after the flag is seen.</p>
+      <p><em>Takeaway:</em> Prefer high-level constructs (locks, channels) until you must drop to atomics; then use acquire/release carefully and document invariants.</p>
     </section>
 
-    <section class="section">
-      <h2 id="7-4">7.4 Case Studies</h2>
-      <h3>Linux</h3>
-      <p>
-        Monolithic but modular. Rich driver ecosystem, strong performance. Uses loadable kernel modules to extend functionality dynamically. Community-driven, open-source development.
-      </p>
-      <h3>Windows NT</h3>
-      <p>
-        Hybrid kernel. Subsystems for Win32, POSIX, OS/2 ran in user space. The I/O manager, scheduler, memory manager, and drivers live in kernel space. Emphasis on compatibility and enterprise features.
-      </p>
-      <h3>macOS (XNU)</h3>
-      <p>
-        Built on Mach microkernel plus BSD components. Provides strong abstractions, but Mach IPC overhead has been optimized over time. Emphasizes stability, security, and integration with Apple hardware.
-      </p>
-      <h3>Android</h3>
-      <p>
-        Based on the Linux kernel, with modifications for mobile (wakelocks, Binder IPC). Layered with Java-based frameworks on top of native services. Balances openness with security features like SELinux policies.
-      </p>
-      <div class="callout success">
-        <p><strong>Case Study (~180 words):</strong> The Android architecture illustrates the blend of kernel-level and framework-level design. At its base is a Linux-derived kernel: process scheduling, memory, and drivers. On top sits a C/C++ layer of native libraries (SQLite, OpenGL ES). The Android Runtime (ART) executes app bytecode with just-in-time compilation. Java frameworks provide higher-level APIs (activities, content providers). Apps run in <abbr title="Sandbox: restricted execution environment for isolation">sandboxes</abbr>, enforced by UID separation and SELinux. Inter-process communication uses Binder, a high-performance kernel-mediated IPC mechanism. This layered architecture allows rapid application development while retaining the reliability and driver support of Linux. The trade-off: added complexity and occasional tension between real-time responsiveness (apps expecting snappy UI) and Linux’s general-purpose heritage.</p>
-      </div>
+    <section class="section" id="7-deadlocks">
+      <h2>7.4 Deadlocks</h2>
+      <p><strong>Why it matters:</strong> Deadlocks freeze progress. They rarely show up in unit tests but haunt production. A few design rules eliminate most risks.</p>
+      <p><strong>Plain definition.</strong> A <em>deadlock</em> is a state where a set of threads permanently wait for events that only threads in the same set can cause.</p>
+      <p><strong>Formal (Coffman) conditions.</strong> Deadlock can occur only if all are true: (1) <em>Mutual exclusion</em> (at least one non-shareable resource). (2) <em>Hold and wait</em> (a thread holds resources while waiting for others). (3) <em>No preemption</em> (resources released only voluntarily). (4) <em>Circular wait</em> (a cycle of threads each waiting for the next’s resource).</p>
+      <p><strong>Prevention.</strong> Break at least one Coffman condition: make resources shareable (lock-free reads), acquire all resources up front (no hold-and-wait), allow preemption (timeouts, trylock and backoff), or impose a <em>global order</em> on locks to avoid cycles.</p>
+      <p><strong>Avoidance.</strong> Banker’s algorithm models maximum claims and grants requests only if the system stays in a safe state. Useful in teaching and in specialized systems; overkill in general apps.</p>
+      <p><strong>Detection & recovery.</strong> Periodically build a wait-for graph and look for cycles; if found, abort or preempt a victim thread/transaction. Databases do this automatically.</p>
+      <p><strong>Common sources.</strong> Nested locks acquired in inconsistent order; locks held during callbacks into foreign code; trying to take a non-reentrant lock you already hold; blocking on futures/promises inside a single-threaded event loop.</p>
+      <p><strong>Worked example — Two locks, inverted order.</strong> Thread A holds <code>L1</code> and wants <code>L2</code>; Thread B holds <code>L2</code> and wants <code>L1</code>. Both wait forever. Fix: establish a lock order (e.g., compare addresses) and always acquire smallest-first, largest-second; release in reverse.</p>
+      <p><strong>Worked example — Deadlock with condition variables.</strong> A thread holds a mutex and calls <code>wait</code> without releasing it, or <code>notify</code> is called outside the lock and the condition state changes between check and wake. Always <code>wait(cv, mutex)</code> (which atomically releases then reacquires) and notify while holding the lock after changing the predicate.</p>
+      <p><strong>Compare: Handling deadlocks</strong></p>
+      <table>
+        <thead><tr><th>Strategy</th><th>How it works</th><th>Pros</th><th>Cons</th><th>Use when</th></tr></thead>
+        <tbody>
+          <tr><td>Prevention (ordering)</td><td>Impose total order on locks</td><td>Simple, effective</td><td>Rigid, may reduce parallelism</td><td>Codebases with clear lock hierarchy</td></tr>
+          <tr><td>Avoidance (Banker)</td><td>Grant only safe requests</td><td>Provable safety</td><td>Needs max claims, expensive</td><td>RT/embedded with known bounds</td></tr>
+          <tr><td>Detection</td><td>Find cycles, kill/abort</td><td>Works post-facto</td><td>Lost work, complexity</td><td>DBs/transactions</td></tr>
+          <tr><td>Timeouts/trylocks</td><td>Back off if blocked</td><td>Pragmatic</td><td>Retry storms, livelock risk</td><td>Low-stakes sections</td></tr>
+        </tbody>
+      </table>
+      <p><em>Takeaway:</em> Prefer prevention via lock ordering and minimizing lock scopes; detection is a last resort outside transactional systems.</p>
     </section>
 
-    <section class="section">
-      <h2 id="resources">Resources & Further Reading</h2>
-      <div class="resource-list">
-        <div class="item">
-          <div>
-            <a class="external" href="https://www.kernel.org/doc/html/latest/" target="_blank">Linux Kernel Documentation</a>
-            <div class="meta">Covers subsystems, module development, and kernel internals.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://www.cs.vu.nl/~ast/papers/microkernel.pdf" target="_blank">Tanenbaum–Torvalds Microkernel Debate</a>
-            <div class="meta">Classic discussion of microkernel vs. monolithic trade-offs.</div>
-          </div>
-          <span class="badge">Paper</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://developer.apple.com/library/archive/documentation/Darwin/Conceptual/KernelProgramming" target="_blank">Apple Darwin / XNU Kernel Docs</a>
-            <div class="meta">Background on Mach + BSD architecture.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-      </div>
-    </section>
+    <section class="section" id="7-classic-problems">
+      <h2>7.5 Classic Problems</h2>
+      <p><strong>Why it matters:</strong> These patterns distill synchronization concepts. Solve them once; reuse the mental model.</p>
 
-    <section class="section practice">
-      <div class="title">Practice Tasks <span class="badge">~45–60 min</span></div>
-      <ol>
-        <li><strong>Kernel Identification (10–15 min):</strong> Run <code>uname -a</code> and identify your kernel type/version. Research whether it’s monolithic, microkernel, or hybrid. <em>Success:</em> You can describe your system’s kernel style.</li>
-        <li><strong>Driver Modules (15–20 min):</strong> On Linux, list loaded modules (<code>lsmod</code>) and identify one. <em>Success:</em> You know how modularity helps maintainability.</li>
-        <li><strong>Architecture Comparison (15–25 min):</strong> Write a short reflection comparing two OSes (e.g., Linux vs. macOS) on architecture trade-offs. <em>Success:</em> You highlight at least one performance vs. reliability trade-off.</li>
-      </ol>
-    </section>
+      <h3 id="7-5-1-producer-consumer">7.5.1 Producer–Consumer with Bounded Buffer</h3>
+      <p><strong>Goal.</strong> Producers add items to a finite buffer; consumers remove. The buffer must never overflow or underflow.</p>
+      <pre data-lang="python"><code>import threading, collections
 
-    <section class="section mastery">
-      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
-      <details>
-        <summary>1) Define a monolithic kernel and give one advantage/disadvantage.</summary>
-        <p><strong>Sample answer:</strong> Entire OS services in one address space; advantage: fast IPC; disadvantage: poor fault isolation.</p>
-      </details>
-      <details>
-        <summary>2) What minimal services does a microkernel provide?</summary>
-        <p><strong>Sample answer:</strong> Address spaces, IPC, scheduling; other services in user space.</p>
-      </details>
-      <details>
-        <summary>3) How does a hybrid kernel differ from pure microkernel?</summary>
-        <p><strong>Sample answer:</strong> Hybrid retains microkernel concepts but runs many services in kernel space for performance.</p>
-      </details>
-      <details>
-        <summary>4) Why are device drivers risky in a monolithic kernel?</summary>
-        <p><strong>Sample answer:</strong> Bugs run in kernel space; a crash brings down the whole system.</p>
-      </details>
-      <details>
-        <summary>5) Apply: Why does Android use Binder IPC instead of pure sockets?</summary>
-        <p><strong>Sample answer:</strong> Binder provides efficient, structured IPC with reference passing and security checks tailored for mobile app frameworks.</p>
-      </details>
-    </section>
+N = 8
+buf = collections.deque()
+mtx = threading.Lock()
+not_empty = threading.Condition(mtx)
+not_full  = threading.Condition(mtx)
 
-    <section class="section">
-      <h2 id="recap">Recap & Next Steps</h2>
+def produce(x):
+    with not_full:
+        while len(buf) == N:
+            not_full.wait()
+        buf.append(x)
+        not_empty.notify()
+
+def consume():
+    with not_empty:
+        while not buf:
+            not_empty.wait()
+        x = buf.popleft()
+        not_full.notify()
+        return x
+</code></pre>
+      <p><strong>Notes.</strong> The CVs share the same mutex. Wait in a <code>while</code>-loop. Notify after changing the predicate.</p>
+
+      <h3 id="7-5-2-readers-writers">7.5.2 Readers–Writers</h3>
+      <p><strong>Goal.</strong> Allow many readers or one writer. Policies: reader-preference (risk starving writers), writer-preference (protect writers), or fair.</p>
+      <pre data-lang="pseudo"><code># Pseudocode for fair RW lock (ticket-based idea)
+acquire_read():
+  atomically inc reader_ticket
+  wait until writer_active == false and writer_ticket == writer_serving
+  atomically inc readers_active
+  signal readers_active
+
+release_read():
+  atomically dec readers_active
+  if readers_active == 0: signal writer_cv
+
+acquire_write():
+  my = atomic_fetch_add(writer_ticket, 1)
+  wait until readers_active == 0 and writer_serving == my
+  writer_active = true
+
+release_write():
+  writer_active = false
+  writer_serving += 1
+  signal reader_cv and writer_cv
+</code></pre>
+      <p><strong>Notes.</strong> Real implementations are subtle; prefer library-provided RW locks.</p>
+
+      <h3 id="7-5-3-dining-philosophers">7.5.3 Dining Philosophers</h3>
+      <p><strong>Goal.</strong> Five philosophers alternate thinking and eating; each needs two forks (locks). Naive locking deadlocks.</p>
       <ul>
-        <li>Monolithic, microkernel, and hybrid kernels differ in size, isolation, and performance.</li>
-        <li>Case studies (Linux, Windows, macOS, Android) show real-world trade-offs.</li>
-        <li>Drivers are critical; modularity improves maintainability.</li>
+        <li><strong>Solution A:</strong> Impose an order—the lower-index fork first—breaking circular wait.</li>
+        <li><strong>Solution B:</strong> Limit concurrency with a <code>Semaphore(4)</code> so at most four sit at the table simultaneously.</li>
+        <li><strong>Solution C:</strong> Use an arbitrator (single lock) to serialize fork acquisition (simple but less concurrency).</li>
       </ul>
-      <p><strong>Up next:</strong> Chapter 8 — the Capstone Project: Building a Mini Shell, where you’ll put processes, memory, and I/O knowledge into practice.</p>
+      <p><em>Takeaway:</em> These “toy” problems mirror real issues (DB row locks, file locks). The solutions—ordering, bounding, arbitration—generalize.</p>
+    </section>
+
+    <section class="section" id="7-mini-project">
+      <h2>7.6 Mini Project — Build & Benchmark a Thread Pool</h2>
+      <p><strong>Why it matters:</strong> Thread pools underpin servers and background workers. Building one cements your understanding of queues, synchronization, and graceful shutdown.</p>
+      <h3 id="7-6-1-spec">7.6.1 Specification</h3>
+      <ul>
+        <li>Fixed-size pool (<code>M</code> workers) pulls tasks from a queue.</li>
+        <li>API: <code>submit(fn, *args)</code>, <code>shutdown(wait=True)</code>.</li>
+        <li>Backpressure: if the queue is full, <code>submit</code> blocks or returns <code>False</code>.</li>
+        <li>Graceful shutdown: stop after draining; forceful shutdown cancels pending tasks.</li>
+      </ul>
+      <h3 id="7-6-2-impl">7.6.2 Reference Implementation (Python)</h3>
+      <pre data-lang="python"><code>import threading, time
+from collections import deque
+
+class BoundedQueue:
+    def __init__(self, cap):
+        self.cap = cap
+        self.q = deque()
+        self.m = threading.Lock()
+        self.not_empty = threading.Condition(self.m)
+        self.not_full = threading.Condition(self.m)
+        self.closed = False
+    def put(self, item, block=True):
+        with self.not_full:
+            while len(self.q) == self.cap and block and not self.closed:
+                self.not_full.wait()
+            if self.closed:
+                return False
+            if len(self.q) == self.cap:
+                return False
+            self.q.append(item)
+            self.not_empty.notify()
+            return True
+    def get(self):
+        with self.not_empty:
+            while not self.q and not self.closed:
+                self.not_empty.wait()
+            return self.q.popleft() if self.q else None
+    def close(self):
+        with self.m:
+            self.closed = True
+            self.not_empty.notify_all(); self.not_full.notify_all()
+
+class ThreadPool:
+    def __init__(self, workers=4, cap=1024):
+        self.q = BoundedQueue(cap)
+        self.workers = []
+        self.alive = True
+        for _ in range(workers):
+            t = threading.Thread(target=self._run, daemon=True)
+            t.start(); self.workers.append(t)
+    def _run(self):
+        while self.alive:
+            item = self.q.get()
+            if item is None:
+                break
+            fn, args = item
+            try:
+                fn(*args)
+            except Exception as e:
+                # Record, but never crash the worker
+                print("task error:", e)
+    def submit(self, fn, *args, block=True):
+        return self.q.put((fn, args), block=block)
+    def shutdown(self, wait=True):
+        self.alive = False
+        self.q.close()
+        if wait:
+            for t in self.workers: t.join()
+
+# Demo tasks
+if __name__ == '__main__':
+    tp = ThreadPool(workers=8, cap=256)
+    start = time.time()
+    for i in range(1000):
+        tp.submit(time.sleep, 0.01)
+    tp.shutdown(wait=True)
+    print("elapsed:", time.time() - start)
+</code></pre>
+      <h3 id="7-6-3-bench">7.6.3 Benchmark & Variants</h3>
+      <ul>
+        <li><strong>Vary M (workers):</strong> For CPU-bound tasks, throughput peaks near number of cores; for I/O-bound, larger M helps until context-switch costs dominate.</li>
+        <li><strong>Queue type:</strong> Replace <code>BoundedQueue</code> with a <em>lock-free</em> MPMC queue (if your language provides) and compare CPU usage and latency under contention.</li>
+        <li><strong>Affinity:</strong> Pin workers to cores for better cache locality in CPU-bound benchmarks; remove pinning for mixed I/O.</li>
+        <li><strong>Backpressure:</strong> Make <code>submit</code> non-blocking and drop or shed low-priority tasks when saturated.</li>
+      </ul>
+      <p><em>Deliverables:</em> A short report with throughput, latency percentiles, and CPU usage for different <code>M</code> and queue types; include code and charts.</p>
+    </section>
+
+    <section class="section" id="7-tools-observation">
+      <h2>7.7 Tools & Observation</h2>
+      <p><strong>Why it matters:</strong> Concurrency bugs are timing-sensitive. The right tools make them reproducible and visible.</p>
+      <ul>
+        <li><strong>Thread sanitizers:</strong> <code>-fsanitize=thread</code> (Clang/GCC) detects data races; <em>Helgrind</em>/<em>DRD</em> (Valgrind) find locking errors in C/C++.</li>
+        <li><strong>Deadlock detectors:</strong> Many runtimes (e.g., Go) detect goroutine deadlocks in single-threaded schedulers; JVM thread dumps show lock owners/waiters.</li>
+        <li><strong>Tracing:</strong> eBPF tools can trace scheduler events and lock contention in production with low overhead. <code>perf sched</code> and <code>perf lock</code> on Linux visualize run queues and lock waits.</li>
+        <li><strong>Logging & sampling:</strong> Emit queue depths, wait times, and task durations. Sample stacks during stalls to catch hot locks or functions.</li>
+      </ul>
+      <p><strong>Checklist.</strong> (1) Keep shared state minimal and well-scoped. (2) Establish lock ordering; document it. (3) Use RAII/with-blocks to release locks on all paths. (4) Prefer message passing for cross-component coordination. (5) Measure contention; simplify before optimizing.</p>
+    </section>
+
+    <section class="section" id="7-resources">
+      <h2>Resources</h2>
+      <ul class="resource-list">
+        <li class="item"><span>Remzi &amp; Andrea Arpaci-Dusseau — <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces</a> (Ch. 26–32)</span><span class="meta">Free, approachable coverage of concurrency, locking, and deadlocks.</span></li>
+        <li class="item"><span>Tanenbaum &amp; Bos — <em>Modern Operating Systems</em></span><span class="meta">Readable background and classic problems like dining philosophers.</span></li>
+        <li class="item"><span>Silberschatz, Galvin, Gagne — <em>Operating System Concepts</em></span><span class="meta">Formal definitions and textbook exercises for synchronization and deadlocks.</span></li>
+        <li class="item"><span>pthreads (POSIX) &amp; C++ <code>&lt;thread&gt;</code>/<code>&lt;atomic&gt;</code> references</span><span class="meta">Authoritative APIs for mutexes, CVs, semaphores, atomics.</span></li>
+        <li class="item"><span>Go &amp; Rust concurrency guides</span><span class="meta">Idiomatic message-passing and ownership models that reduce shared-state bugs.</span></li>
+      </ul>
+    </section>
+
+    <section class="section" id="7-recap-next">
+      <h2>Recap & Next Steps</h2>
+      <ul>
+        <li><strong>Recap:</strong> Concurrency requires explicit coordination; races vanish when invariants are protected and memory ordering is respected.</li>
+        <li><strong>Recap:</strong> Choose primitives to fit the workload: mutexes for simplicity, RW locks for read-mostly, semaphores for bounding, atomics for specialized low-latency paths.</li>
+        <li><strong>Recap:</strong> Deadlock prevention via lock ordering and small critical sections beats detection after the fact.</li>
+        <li><strong>Next:</strong> Chapter 08 turns to security and protection: authentication vs authorization, access control models, least privilege, and practical hardening.</li>
+      </ul>
     </section>
 
     <nav class="next-prev">
-      <a href="chapters/ch06.html" rel="prev">Previous: Concurrency & Synchronization</a>
-      <a href="chapters/ch08.html" rel="next">Next: Capstone Project — Building a Mini Shell</a>
+      <a class="prev" href="chapters/ch06.html" rel="prev">← Prev: Chapter 06 — I/O Systems &amp; Device Management</a>
+      <a class="next" href="chapters/ch08.html" rel="next">Next → Chapter 08: Security, Protection &amp; User Privileges</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked
-    - [x] <base> correct
-    - [x] Canonical nav verbatim; active link correct
-    - [x] Pager prev/next valid (ch06 ↔ ch08)
-    - [x] Depth: ≥1200 words, examples, analogy, case study, trade-off
-    - [x] Practice 3+ tasks; Mastery 5 Qs+answers
-    - [x] ≥8 glossary <abbr>
-
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager prev→ch06, next→ch08
+    - [x] Order: Hero → Numbered Sections → Resources → Recap
+    - [x] ≥1,800 words of prose across sections; headings H1→H2→H3; IDs prefixed 7.*
+    - [x] No external images used; Image Link Audit not required
+    - [x] Head/meta complete; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>

@@ -1,25 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ch08 — Capstone Project: Building a Mini Shell</title>
-  <meta name="description" content="Apply OS fundamentals by implementing a small, Unix-like shell: parse commands, create processes, execute programs, handle I/O and background jobs, and add built-in commands." />
-  <meta property="og:title" content="Ch08 — Capstone Project: Building a Mini Shell" />
-  <meta property="og:description" content="Hands-on capstone implementing a mini shell using processes, exec, pipes, and job control; compare Python subprocess vs. C fork/exec." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 08 — Security, Protection & User Privileges</title>
+  <meta name="description" content="OS-level security principles, access control models (DAC, MAC, RBAC), common vulnerabilities, and practical hardening with Linux permissions and sudo.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Chapter 08 — Security, Protection & User Privileges">
+  <meta property="og:description" content="Learn the security mindset at the OS layer: authentication, authorization, encryption; DAC/MAC/RBAC; privilege escalation pitfalls; and hands-on hardening.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
         <a href="chapters/glossary.html">Glossary</a>
@@ -27,313 +28,247 @@
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Chapter 8</span>
-          <span class="muted">Capstone</span>
-        </div>
-        <h1>Capstone Project — Building a Mini Shell</h1>
-        <p class="abstract">
-          Bring everything together by implementing a small shell. You will parse user input, create <abbr title="Process: an executing program with its own address space">processes</abbr>, execute programs via <abbr title="exec: replace current process image with a new program">exec</abbr>, handle <abbr title="Standard streams: stdin, stdout, stderr">I/O redirection</abbr> and <abbr title="Pipes: unidirectional byte streams for interprocess communication">pipes</abbr>, manage foreground and background jobs (<abbr title="Job control: mechanisms to start/stop/continue processes from a shell">job control</abbr> lite), and implement built-ins like <code>cd</code> and <code>exit</code>. Choose either C (with <code>fork</code>/<code>exec</code>/<code>wait</code>) or Python (with <code>subprocess</code>) depending on your comfort level.
-        </p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 08</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>Security, Protection & User Privileges</h1>
+      <p class="abstract">Operating systems enforce the rules of the machine: who may run which program, touch which file, open which port, or control which device. This chapter equips you with the security mindset at the OS layer. We start with the core principles (authentication, authorization, encryption; least privilege and defense in depth), then compare access control models (DAC, MAC, RBAC, plus a nod to ABAC). We examine common vulnerability classes and how they become privilege escalations in practice. Finally, you’ll harden a Linux host with precise permissions and <code>sudo</code> policy—skills that transfer to any Unix-like system and illuminate Windows concepts like UAC and NTFS ACLs.</p>
     </header>
 
-    <div class="container">
-    <section class="section card">
-      <h2 id="objectives">Learning Objectives</h2>
+    <section class="section" id="8-security-principles">
+      <h2>8.1 Security Principles</h2>
+      <p><strong>Why it matters:</strong> Good defaults and habits prevent most incidents. The OS provides mechanisms; principles guide how you wield them.</p>
+      <p><strong>Plain definition.</strong> <em>Authentication</em> (AuthN) proves identity; <em>authorization</em> (AuthZ) decides what an authenticated identity may do; <em>accounting/auditing</em> records who did what and when. <em>Encryption</em> scrambles data so only intended parties can read it. Together, they provide confidentiality, integrity, and availability (the CIA triad).</p>
+      <p><strong>Formal definition.</strong> Let a subject <em>S</em> (user, process) request an operation <em>op</em> on object <em>O</em> (file, socket). AuthN binds <em>S</em> to credentials (passwords, keys). AuthZ evaluates a policy <em>P</em> over attributes of <em>S</em>, <em>op</em>, and <em>O</em> to yield a decision <em>permit/deny</em>. Accounting produces an append-only log consistent with policy and time. Encryption establishes semantic security under a chosen threat model: at rest (disk), in transit (TLS), or in use (harder; think enclaves).</p>
+      <p><strong>Principles you can act on.</strong></p>
       <ul>
-        <li>Translate user commands into process executions with arguments and environment.</li>
-        <li>Implement I/O redirection and simple pipelines (<code>|</code>).</li>
-        <li>Support background tasks (trailing <code>&amp;</code>) and basic job tracking.</li>
-        <li>Add built-ins: <code>cd</code>, <code>exit</code>, and <code>help</code>.</li>
-        <li>Compare a C implementation (<code>fork</code>/<code>execve</code>/<code>waitpid</code>) with a Python implementation (<code>subprocess.Popen</code>).</li>
+        <li><strong>Least privilege.</strong> Each subject should have the minimal rights needed to perform its job—no more. On Linux, capabilities split root into finer powers (e.g., <code>CAP_NET_BIND_SERVICE</code> to bind ports &lt;1024).</li>
+        <li><strong>Defense in depth.</strong> Layer controls so that one failure isn’t catastrophic: file permissions, MAC policies, container boundaries, and network ACLs form overlapping barriers.</li>
+        <li><strong>Fail-safe defaults.</strong> Deny by default; explicitly allow what’s needed. New services should start blocked by firewall and with private data directories.</li>
+        <li><strong>Economy of mechanism.</strong> Prefer small, comprehensible components over sprawling ones. Fewer moving parts → fewer bugs → fewer CVEs.</li>
+        <li><strong>Complete mediation.</strong> Every access must be checked; don’t cache decisions longer than necessary, or attackers will exploit stale permissions.</li>
+        <li><strong>Open design.</strong> Don’t rely on secrecy of code or configuration for security. Rely on well-understood, vetted mechanisms (e.g., audited crypto libs).</li>
+        <li><strong>Separation of duties.</strong> Split roles (deploy vs approve) so one account can’t unilaterally cause harm.</li>
       </ul>
+      <p><strong>Compare: Authentication factors</strong></p>
+      <table>
+        <thead><tr><th>Factor</th><th>Examples</th><th>Strength</th><th>Weakness</th><th>Best for</th></tr></thead>
+        <tbody>
+          <tr><td>Something you know</td><td>Password, passphrase</td><td>Simple, universal</td><td>Phishing, reuse, brute force</td><td>Baseline + MFA</td></tr>
+          <tr><td>Something you have</td><td>TOTP app, hardware key</td><td>Phishing-resistant (hardware)</td><td>Loss, device mgmt</td><td>Admin & remote access</td></tr>
+          <tr><td>Something you are</td><td>Biometrics</td><td>Convenient</td><td>False accepts/denies; privacy</td><td>Local unlock</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Pitfall.</strong> Equating encryption with safety. Encrypted malware is still malware once decrypted by the victim. Encryption protects data in storage or transit, not behavior.</p>
+      <p><strong>Worked example — Encrypt in transit & at rest.</strong> Use SSH with key-based auth (no passwords) for remote shell; use full-disk encryption (LUKS/BitLocker/FileVault) for laptops. Even if a laptop is stolen, disk contents resist offline reading; SSH protects against eavesdropping on untrusted networks.</p>
+      <p><strong>Analogy.</strong> Think of a building: AuthN is the ID check at the door; AuthZ is which rooms the badge opens; encryption is opaque windows and locked cabinets; auditing is CCTV and sign-in logs; least privilege issues a badge for only the rooms you need.</p>
+      <p><em>Takeaway:</em> Memorize the principles; they reduce complex choices to a few reliable heuristics you can apply daily.</p>
     </section>
 
-    <section class="section">
-      <h2 id="8-1">8.1 Project Overview & Design</h2>
-      <p>
-        Your shell is a <strong>read–eval–print loop</strong> (REPL): show a prompt, read a line, parse into a <em>command</em> with <em>arguments</em>, detect built-ins, else launch a child process to run the program. For pipelines, create multiple children connected by <abbr title="Pipe: kernel-managed pair of file descriptors enabling unidirectional byte flow">pipes</abbr>.
-      </p>
-      <p class="callout info">
-        <strong>Analogy:</strong> Picture a film crew: the director (shell) gives instructions, spawns actors (processes), connects microphones and cameras (pipes and descriptors), and calls “action.” When a scene ends, the director either waits for completion (foreground) or moves on (background) while another unit continues filming.
-      </p>
-      <p>
-        <strong>Inputs & Outputs:</strong> The shell reads from <code>stdin</code> and writes prompts/results to <code>stdout</code>. Redirection maps these to files; pipelines map one command’s <code>stdout</code> to the next command’s <code>stdin</code>.
-      </p>
-      <div class="callout">
-        <strong>Trade-off:</strong> <em>C vs. Python.</em> C with <code>fork/exec</code> gives fine-grained control and insight into OS behavior but requires careful <abbr title="Error handling: checking return codes, errno">error handling</abbr> and <abbr title="File descriptor: integer handle to open files/pipes">FD</abbr> hygiene. Python is faster to write and cross-platform via <code>subprocess</code>, but hides some details (e.g., exact execve semantics).
-      </div>
+    <section class="section" id="8-access-control-models">
+      <h2>8.2 Access Control Models</h2>
+      <p><strong>Why it matters:</strong> Different models solve different organizational problems. Knowing them keeps you from reinventing insecure ad-hoc rules.</p>
+      <p><strong>Plain definitions.</strong> <em>DAC</em> (Discretionary Access Control) lets object owners decide; <em>MAC</em> (Mandatory Access Control) enforces central policy regardless of owner; <em>RBAC</em> (Role-Based Access Control) grants permissions via roles; <em>ABAC</em> (Attribute-Based) evaluates attributes (time, device posture, labels).</p>
+      <p><strong>Formal definitions.</strong> DAC implements per-object access control lists keyed by (user, group) with rights (r/w/x). MAC labels subjects and objects with security contexts; a reference monitor checks rules like <em>type enforcement</em> before every access (SELinux, AppArmor). RBAC maps subjects → roles → permissions and can encode separation-of-duties constraints. ABAC evaluates a policy over attributes using a policy language (e.g., XACML).</p>
+      <p><strong>Examples across OSes.</strong> Linux’s classic Unix mode bits and POSIX ACLs are DAC. SELinux and AppArmor add MAC via labels and profiles. Windows NT’s security descriptors (DACL/SACL) provide rich DAC; Windows Integrity Control and AppLocker add MAC-like restrictions. Cloud IAM systems heavily use RBAC/ABAC hybrids.</p>
+      <p><strong>Compare: DAC vs MAC vs RBAC vs ABAC</strong></p>
+      <table>
+        <thead><tr><th>Model</th><th>Who decides?</th><th>Granularity</th><th>Strengths</th><th>Weaknesses</th><th>Use when</th></tr></thead>
+        <tbody>
+          <tr><td>DAC</td><td>Object owner</td><td>Per file/object</td><td>Simple, flexible</td><td>Owners can over-share; hard to audit globally</td><td>Personal systems, small teams</td></tr>
+          <tr><td>MAC</td><td>Central policy</td><td>Labels/types</td><td>Strong containment, least privilege for daemons</td><td>Complex, policy authoring overhead</td><td>Servers, multi-tenant, hardened distros</td></tr>
+          <tr><td>RBAC</td><td>Admins via roles</td><td>Role-permission</td><td>Auditable, scalable</td><td>Role explosion if poorly designed</td><td>Organizations with stable duties</td></tr>
+          <tr><td>ABAC</td><td>Policy engine</td><td>Attribute-evaluated</td><td>Context-aware, fine-grained</td><td>Complex to reason about</td><td>Large, dynamic environments</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Worked example — Containing a web server.</strong> DAC: set <code>www-data</code> ownership on <code>/var/www</code> and permissions <code>750</code>. MAC: enable AppArmor/SELinux profile that allows reading <code>/var/www</code> but denies <code>/etc/shadow</code>, network egress, and ptrace. RBAC: place the service account into a role that grants only the rotation script permission to read TLS keys via a group.</p>
+      <p><strong>Pitfall.</strong> Relying only on DAC for network-facing services. A single path traversal bug can expose system secrets. Add MAC to confine damage.</p>
+      <p><em>Takeaway:</em> Use DAC for everyday ownership, add MAC for daemons, and use RBAC in organizations to keep privilege aligned with jobs.</p>
     </section>
 
-    <section class="section">
-      <h2 id="8-2">8.2 Parsing: Commands, Args, Redirection, Pipelines</h2>
-      <p>
-        Minimal parsing covers: program name, arguments (split on spaces honoring quotes), output redirection (<code>&gt; file</code>), input redirection (<code>&lt; file</code>), append (<code>&gt;&gt;</code>), pipelines (<code>cmd1 | cmd2</code>), and background (<code>&amp;</code>).
-      </p>
-      <p>
-        <strong>Example (tokens):</strong> <code>grep -i &quot;error&quot; app.log | sort | uniq -c &gt; errors.txt &amp;</code>
-      </p>
+    <section class="section" id="8-system-vulnerabilities">
+      <h2>8.3 System Vulnerabilities & Privilege Escalation</h2>
+      <p><strong>Why it matters:</strong> Bugs happen. Understanding how classes of bugs turn into escalations helps you design mitigations and respond quickly.</p>
+      <p><strong>Plain view.</strong> A vulnerability is a flaw that, when exploited, violates a security property. A <em>privilege escalation</em> elevates rights (e.g., from user to root) or escapes confinement (breaks out of a container or MAC profile).</p>
+      <p><strong>Formal note.</strong> Exploits typically chain <em>memory safety violations</em> (buffer overflow, use-after-free), <em>injection</em> (command, SQL), <em>logic bugs</em> (TOCTTOU), and <em>misconfigurations</em> (world-writable directories, SUID binaries).</p>
+
+      <h3 id="8-3-1-bof">8.3.1 Buffer Overflows & Memory Safety</h3>
+      <p><strong>Plain.</strong> Writing past the end of a buffer corrupts adjacent memory (return addresses, vtables), possibly redirecting control flow.</p>
+      <p><strong>Mitigations.</strong> Compiler and OS defenses: stack canaries, NX (no-execute) memory, ASLR (randomized addresses), hardened allocators, control-flow integrity (CFI), and <em>fortify</em> source for safer libc calls. Memory-safe languages (Rust, Java) eliminate entire bug classes but may still call into unsafe code.</p>
+      <p><strong>Worked example.</strong> A C program copies user input into a fixed-size stack buffer with <code>strcpy</code>. An attacker supplies 300 bytes, overwriting the return address. With NX, direct shellcode fails, but a ROP chain may still succeed unless other mitigations block it. Using <code>strncpy</code> with bounds or higher-level parsing prevents the overflow.</p>
+
+      <h3 id="8-3-2-tocttou">8.3.2 TOCTTOU & Filesystem Races</h3>
+      <p><strong>Plain.</strong> Time-of-check-to-time-of-use races occur when you check a file then act on it later, giving attackers a window to swap a symlink or rename a path.</p>
+      <p><strong>Mitigations.</strong> Open files with flags like <code>O_NOFOLLOW</code> and operate on file descriptors (<code>fchmod</code>, <code>fchown</code>) instead of path strings. Use <code>openat</code> with <code>AT_FDCWD</code> and <code>O_DIRECTORY</code>/<code>O_PATH</code> to anchor operations relative to a directory fd.</p>
+
+      <h3 id="8-3-3-suid">8.3.3 SUID/SGID, Capabilities & Path Hijacking</h3>
+      <p><strong>Plain.</strong> <em>SUID/SGID</em> bits run a program with the file owner/group’s privileges (often root). Misuse is a common path to escalation. Linux <em>capabilities</em> refine this by letting binaries or processes hold specific powers (bind low ports, raw sockets) without full root.</p>
+      <p><strong>Path hijacking.</strong> If privileged code executes <code>system("tar ...")</code> or runs unqualified binaries with a writable <code>PATH</code>, an attacker can place a malicious program earlier in search order. Similarly, <code>LD_PRELOAD</code> can inject libraries into dynamically linked programs unless sanitized for SUID.</p>
+      <p><strong>Mitigations.</strong> Avoid SUID when possible; prefer capabilities (<code>setcap cap_net_bind_service=+ep /usr/bin/myapp</code>). For scripts, avoid <code>system()</code>—use exec with absolute paths and sanitized env. Drop privileges early (<code>setuid</code> to a low-priv user) and <em>never</em> regain them unless necessary.</p>
+
+      <h3 id="8-3-4-sandbox">8.3.4 Sandboxing & Containment</h3>
+      <p><strong>Plain.</strong> Constrain damage even if code is compromised. Namespaces/cgroups (Linux), jails (FreeBSD), AppArmor/SELinux profiles, Windows sandboxing (AppContainer) fence capabilities and resources.</p>
+      <p><strong>Pitfall.</strong> Assuming containers are strong security boundaries by default. They are isolation primitives; combine with MAC and strict capabilities for defense in depth.</p>
+
+      <p><strong>Compare: Common vulnerability classes & mitigations</strong></p>
+      <table>
+        <thead><tr><th>Class</th><th>Example</th><th>OS/Compiler mitigations</th><th>Developer practices</th></tr></thead>
+        <tbody>
+          <tr><td>Buffer overflow</td><td><code>strcpy</code> into fixed buffer</td><td>Canaries, NX, ASLR, CFI</td><td>Bounds checks, safe libs, memory-safe languages</td></tr>
+          <tr><td>Use-after-free</td><td>Dangling pointer</td><td>Hardened allocators, ASAN</td><td>Ownership models, smart pointers</td></tr>
+          <tr><td>TOCTTOU</td><td>Check path then <code>chmod</code></td><td><code>O_NOFOLLOW</code>, <code>openat</code></td><td>Operate on fds, avoid symlink races</td></tr>
+          <tr><td>Command injection</td><td>Shell via <code>system()</code></td><td>None inherent</td><td>Execve with argv, no shell; validate inputs</td></tr>
+          <tr><td>Privilege misuse</td><td>Broad SUID</td><td>Capabilities, no_new_privs</td><td>Least privilege, drop early</td></tr>
+        </tbody>
+      </table>
+      <p><em>Takeaway:</em> Think in layers: prevent where you can, detect where you must, and contain the blast radius regardless.</p>
+    </section>
+
+    <section class="section" id="8-system-hardening">
+      <h2>8.4 System Hardening</h2>
+      <p><strong>Why it matters:</strong> Hardening translates principles into concrete defaults that survive mistakes. It makes break-ins noisier, less likely, and less damaging.</p>
+      <p><strong>Plain steps.</strong> Patch promptly; minimize attack surface; enforce least privilege; secure remote access; protect data at rest; monitor and log; practice recovery.</p>
+      <p><strong>Formalization.</strong> A hardened baseline is a set of controls spanning configuration (sysctl, permissions), identity (MFA, SSH keys), network (firewall, segmentation), data (encryption, backups), execution (MAC, sandboxing), and observability (auditd, journald). Each control should be testable and automated.</p>
+      <h3 id="8-4-1-patching">8.4.1 Patching & Inventory</h3>
+      <p>Keep an inventory of software and apply vendor updates. On Linux, use your distro’s package manager (<code>dnf</code>, <code>apt</code>) and subscribe to security advisories. For kernels, consider livepatching if downtime is costly. Firmware (BIOS/UEFI, NIC, SSD) also receives security updates—don’t ignore them.</p>
+      <h3 id="8-4-2-surface">8.4.2 Minimize Attack Surface</h3>
       <ul>
-        <li>Pipeline of three programs</li>
-        <li>Final redirection of stdout to a file</li>
-        <li>Runs in background</li>
+        <li>Remove unused packages and tools. Fewer binaries → fewer potential CVEs.</li>
+        <li>Disable or mask unneeded services (<code>systemctl disable --now</code>).</li>
+        <li>Restrict network exposure: firewall default-deny inbound; allow only specific ports from specific sources. On Linux: <code>nftables</code> or <code>ufw</code>.</li>
+        <li>Mount options: <code>nodev</code>, <code>nosuid</code>, <code>noexec</code> on <code>/tmp</code>, <code>/var/tmp</code>, and container/CI mount points to blunt simple escalations.</li>
       </ul>
-      <p class="callout warn"><strong>Pitfall:</strong> Don’t treat <code>&gt;</code> or <code>|</code> as arguments to the program. They configure the shell’s <em>FD plumbing</em>.</p>
-      <pre data-lang="pseudo"><code># Pseudocode parse
-tokens = lex(line)          # handles quotes
-segments = split_on_pipe(tokens)
-spec = []
-for seg in segments:
-  cmd, args, in_redir, out_redir, append = parse_segment(seg)
-  spec.append({cmd,args,in_redir,out_redir,append})
-bg = line.strip().endswith("&")
-</code></pre>
-    </section>
-
-    <section class="section">
-      <h2 id="8-3">8.3 Executing Programs (C: fork/exec/wait)</h2>
-      <p>
-        In C on Unix-like systems, the pattern is: <code>fork()</code> to create a child; in the child, set up redirection and <code>execve()</code> the target; in the parent, <code>waitpid()</code> for foreground jobs or record the PID for background.
-      </p>
-      <pre data-lang="c"><code>// minimal_exec.c (excerpt)
-// compile: cc minimal_exec.c -o minishell
-pid_t pid = fork();
-if (pid == 0) { // child
-  if (in_redir)  { int fd = open(in_path, O_RDONLY); dup2(fd, STDIN_FILENO);  close(fd); }
-  if (out_redir) { int fd = open(out_path, O_WRONLY|O_CREAT|(append?O_APPEND:O_TRUNC), 0644);
-                   dup2(fd, STDOUT_FILENO); close(fd); }
-  execvp(argv[0], argv);  // searches PATH
-  perror("execvp"); _exit(127);
-} else if (pid > 0) { // parent
-  if (foreground) {
-    int status; waitpid(pid, &status, 0);
-  } else {
-    add_job(pid, line);
-  }
-} else { perror("fork"); }
-</code></pre>
-      <p>
-        <strong>Pipes:</strong> For a pipeline, create a pipe for each pair of adjacent commands, then <em>fork</em> children and wire their <code>stdin</code>/<code>stdout</code> with <code>dup2()</code> to the correct pipe ends. Close unused FDs in parent and children to avoid hangs.
-      </p>
-      <pre data-lang="c"><code>// pipeline sketch: cmd1 | cmd2
-int p[2]; pipe(p);
-if ((pid1 = fork()) == 0) { dup2(p[1], STDOUT_FILENO); close(p[0]); close(p[1]); execvp(...); }
-if ((pid2 = fork()) == 0) { dup2(p[0], STDIN_FILENO);  close(p[1]); close(p[0]); execvp(...); }
-close(p[0]); close(p[1]); // parent
-waitpid(pid1,NULL,0); waitpid(pid2,NULL,0);
-</code></pre>
-      <p class="callout danger"><strong>Risk:</strong> Forgetting to close the write end in the parent leaves the reader waiting forever for <em>EOF</em>.</p>
-    </section>
-
-    <section class="section">
-      <h2 id="8-4">8.4 Executing Programs (Python: subprocess)</h2>
-      <p>
-        Python’s <code>subprocess</code> module abstracts <code>fork/exec</code> and FD plumbing. Use <code>Popen</code> for background tasks and <code>run</code> for foreground execution. Pipelines can be built by chaining <code>Popen</code> instances and passing <code>stdin/stdout</code> handles.
-      </p>
-      <pre data-lang="python"><code># mini_shell.py (excerpt)
-import shlex, subprocess, os, sys
-
-def run_pipeline(spec, background=False, in_file=None, out_file=None, append=False):
-    prev = None
-    procs = []
-    for i, seg in enumerate(spec):
-        stdin = prev.stdout if prev else (open(in_file,'rb') if in_file else None)
-        if i &lt; len(spec)-1:
-            p = subprocess.Popen(seg, stdin=stdin, stdout=subprocess.PIPE)
-        else:
-            if out_file:
-                mode = 'ab' if append else 'wb'
-                out = open(out_file, mode)
-            else:
-                out = None
-            p = subprocess.Popen(seg, stdin=stdin, stdout=out)
-        if prev and prev.stdout: prev.stdout.close()
-        procs.append(p); prev = p
-    if background:
-        return procs  # caller tracks PIDs
-    else:
-        return [p.wait() for p in procs]
-</code></pre>
-      <p class="callout"><strong>Compare & Contrast:</strong> C exposes low-level <abbr title="errno: thread-local integer set by system calls on error">errno</abbr> and exact <code>execve</code> behavior. Python reduces boilerplate and is portable, but some details (signals, controlling terminal) are more opaque.</p>
-    </section>
-
-    <section class="section">
-      <h2 id="8-5">8.5 Built-ins: <code>cd</code>, <code>exit</code>, <code>help</code></h2>
-      <p>
-        Built-ins run <em>inside the shell process</em> (no <code>fork</code>): they modify the shell’s own state (e.g., working directory). Minimal set:
-      </p>
+      <h3 id="8-4-3-identity">8.4.3 Identity & Remote Access</h3>
       <ul>
-        <li><strong><code>cd [path]</code>:</strong> Change directory (default to <code>$HOME</code> if none). Report errors.</li>
-        <li><strong><code>exit</code>:</strong> Terminate the shell (optionally with status code).</li>
-        <li><strong><code>help</code>:</strong> Print a short usage summary.</li>
+        <li>Disable password SSH logins; use <code>PubkeyAuthentication</code>; consider FIDO2 keys for admins.</li>
+        <li>Group accounts by role; avoid shared admin accounts; require MFA for privileged actions where possible.</li>
+        <li>Rotate keys on departure; expire unused accounts; enforce <code>umask</code> defaults to 027.</li>
       </ul>
-      <pre data-lang="c"><code>// builtins.c (excerpt)
-if (strcmp(argv[0],"cd")==0) {
-  const char* dest = argv[1] ? argv[1] : getenv("HOME");
-  if (chdir(dest) != 0) perror("cd");
-  continue; // next prompt
+      <h3 id="8-4-4-least-priv">8.4.4 Least Privilege on Processes</h3>
+      <ul>
+        <li>Run network daemons as dedicated users with restricted home dirs.</li>
+        <li>Prefer Linux capabilities over SUID; combine with <code>no_new_privs</code> and seccomp filters to reduce syscall surface.</li>
+        <li>Use MAC: enable AppArmor/SELinux; start with permissive mode to learn, then enforce.</li>
+      </ul>
+      <h3 id="8-4-5-data-protect">8.4.5 Protect Data</h3>
+      <ul>
+        <li>Encrypt disks (LUKS/FileVault/BitLocker); encrypt backups; separate keys from data.</li>
+        <li>Limit access to secrets via file permissions and secret stores (e.g., <code>systemd-credential</code>, vaults).</li>
+        <li>Use TLS for all remote protocols; prefer modern cipher suites and disable obsolete ones.</li>
+      </ul>
+      <h3 id="8-4-6-observe">8.4.6 Observe & Recover</h3>
+      <ul>
+        <li>Enable audit logging for sensitive operations (auth, sudo, privilege changes, policy denials). Forward logs off-host.</li>
+        <li>Set up integrity checking (AIDE, fs-verity) for critical files.</li>
+        <li>Test restores regularly. Backups you can’t restore aren’t backups.</li>
+      </ul>
+      <p><strong>Compare: Mount options for safety</strong></p>
+      <table>
+        <thead><tr><th>Option</th><th>Effect</th><th>Pros</th><th>Cons</th><th>Use on</th></tr></thead>
+        <tbody>
+          <tr><td>nodev</td><td>Ignore device files</td><td>Stops fake device abuse</td><td>Breaks tools needing devices</td><td>Non-system mounts</td></tr>
+        <tr><td>nosuid</td><td>Ignore SUID/SGID bits</td><td>Blocks SUID escalations</td><td>Some tools rely on SUID</td><td>Shared, temp dirs</td></tr>
+        <tr><td>noexec</td><td>Disallow executing binaries</td><td>Blocks trivial script exec</td><td>May break installers</td><td><code>/tmp</code>, untrusted mounts</td></tr>
+      </table>
+      <p><em>Takeaway:</em> Harden once, test often, automate always. Configuration drift is the enemy of security.</p>
+    </section>
+
+    <section class="section" id="8-hands-on">
+      <h2>8.5 Hands-on — Permissions & <code>sudo</code> on Linux</h2>
+      <p><strong>Why it matters:</strong> The fastest wins come from getting ownership and elevation rules right. These steps are safe, reversible, and foundational.</p>
+      <h3 id="8-5-1-perms">8.5.1 File Ownership, Modes, and ACLs</h3>
+      <p><strong>Plain → Formal → Pitfall → Example.</strong> <em>Plain:</em> Every file has an owner (user), group, and mode bits (r/w/x for user/group/other). <em>Formal:</em> Mode is a bitmask (octal), e.g., <code>0640</code> means user read/write, group read, others no access. Extended ACLs add per-user/per-group entries. <em>Pitfall:</em> Relying only on modes when ACLs exist; the effective permission is the union according to ACL rules. <em>Example:</em></p>
+      <pre data-lang="bash"><code># Create a private app data dir
+sudo install -d -o app -g app -m 0750 /srv/myapp
+# Default umask for services (systemd snippet)
+umask 027
+# Grant read access to ops group via ACL
+sudo setfacl -m g:ops:rx /srv/myapp
+getfacl /srv/myapp
+</code></pre>
+      <p><strong>Symbols vs octal.</strong> <code>chmod u=rwX,g=rX,o= ---</code> equals <code>chmod 750</code> if no lowercase <code>x</code> applies; uppercase <code>X</code> sets execute only if it’s a directory or any execute bit was already set.</p>
+      <h3 id="8-5-2-capabilities">8.5.2 Linux Capabilities</h3>
+      <p>Split root into scoped powers. Allow a web server to bind to 80 without SUID:</p>
+      <pre data-lang="bash"><code>sudo setcap 'cap_net_bind_service=+ep' /usr/local/bin/websrv
+getcap /usr/local/bin/websrv
+</code></pre>
+      <p>Combine with <code>AmbientCapabilities=</code> in systemd to pass capabilities to non-root services at exec time. Prefer <code>no_new_privs</code> to block exec-time privilege gains.</p>
+      <h3 id="8-5-3-sudo">8.5.3 <code>sudo</code> Policy: Precise, Auditable Elevation</h3>
+      <p>Use <code>visudo</code> to edit safely (syntax-checked). Grant the <code>deploy</code> group permission to restart a service but nothing else:</p>
+      <pre data-lang="text"><code># /etc/sudoers.d/deploy
+%deploy ALL=(root) NOPASSWD: /bin/systemctl restart myapp.service
+</code></pre>
+      <p><strong>Guidelines.</strong> Prefer <code>/etc/sudoers.d/</code> snippets; avoid broad wildcards like <code>/bin/systemctl *</code>; require passwords for destructive actions; set <code>timestamp_timeout</code> small; use <code>sudo -l</code> to review; log via <code>sudo_logsrvd</code> where available.</p>
+      <h3 id="8-5-4-selinux-apparmor">8.5.4 SELinux/AppArmor Quick Start</h3>
+      <p>Check status with <code>getenforce</code> (SELinux) or <code>aa-status</code> (AppArmor). Start permissive to watch denials, then enforce once tuned. For AppArmor, confine a binary:</p>
+      <pre data-lang="text"><code># /etc/apparmor.d/usr.local.bin.websrv (minimal)
+#include &lt;tunables/global&gt;
+/usr/local/bin/websrv {
+  # Allow read access to app content
+  /srv/myapp/** r,
+  # Deny writes and network egress by default
+  network inet stream,
+  deny /** w,
 }
-if (strcmp(argv[0],"exit")==0) exit(0);
-if (strcmp(argv[0],"help")==0) { puts("Built-ins: cd, exit, help"); continue; }
 </code></pre>
-      <p class="callout warn"><strong>Pitfall:</strong> Do <em>not</em> implement <code>cd</code> by spawning <code>/bin/cd</code>—it won’t change the parent shell’s directory.</p>
-    </section>
-
-    <section class="section">
-      <h2 id="8-6">8.6 Background Jobs (&amp;) and Basic Tracking</h2>
-      <p>
-        When a command line ends with <code>&amp;</code>, launch it but don’t wait. Record the child <abbr title="Process Identifier">PID</abbr>, command string, and start time in a small table. Periodically reap finished children with <code>waitpid(-1, ... , WNOHANG)</code> to avoid zombies.
-      </p>
-      <pre data-lang="c"><code>// job.c (excerpt)
-struct job { pid_t pid; char cmd[128]; int running; };
-struct job jobs[32]; size_t njobs;
-
-void add_job(pid_t p, const char* line){ jobs[njobs++] = (struct job){p,"",1}; strncpy(jobs[njobs-1].cmd,line,120); }
-void reap_jobs(){
-  int status; pid_t p;
-  while ((p = waitpid(-1,&status,WNOHANG)) > 0) {
-    for(size_t i=0;i&lt;njobs;i++) if(jobs[i].pid==p) jobs[i].running = 0;
-  }
-}
-</code></pre>
-      <p class="callout danger"><strong>Risk:</strong> If you never reap, you’ll accumulate zombie processes (dead but not reaped). Call <code>reap_jobs()</code> at each prompt iteration.</p>
-    </section>
-
-    <section class="section">
-      <h2 id="8-7">8.7 I/O Redirection and Pipelines: Putting It Together</h2>
-      <p>
-        For <code>&gt;</code>, open the file then <code>dup2(fd, STDOUT_FILENO)</code> in the child; for <code>&lt;</code>, <code>dup2</code> onto <code>STDIN_FILENO</code>. For pipelines, stitch children with <code>pipe()</code> calls in sequence. Always close unused ends to propagate EOF.
-      </p>
-      <pre data-lang="text"><code># Example session (desired behavior)
-osb&gt; echo "alpha beta beta" | tr a-z A-Z | tr -s " " | wc -w
-3
-osb&gt; grep -i error app.log &gt; errors.txt &amp;
-[bg] pid=4312
-osb&gt; cd src
-osb&gt; ./build.sh
-</code></pre>
-      <p class="callout"><strong>Performance note:</strong> For large pipelines, prefer exec’ing the real tools; your shell should do only parsing and plumbing, not data processing.</p>
-    </section>
-
-    <section class="section">
-      <h2 id="case">Case Study (~180 words): Debugging a “Hanging” Pipeline</h2>
-      <p>
-        A learner reports that <code>cat big.txt | grep foo | wc -l</code> hangs after printing a number. The shell code creates pipes and forks children, but never closes the write ends of some pipes in the parent process. As a result, the last command’s <code>read()</code> never sees <em>EOF</em>; it waits forever because the pipe still has a writer—the parent. Using <code>strace</code>, they observe <code>read(..., 4096) = 0</code> never occurs. The fix: after forking all children, the parent must close <em>all</em> pipe FDs, and each child must close the ends it doesn’t use. A secondary bug appears when redirecting to a file and backgrounding the pipeline; stdout is buffered differently, and errors are swallowed. Adding error checks on <code>dup2</code> and <code>execvp</code>, and printing a concise job line on success, makes debugging easier. Lesson: pipeline correctness hinges on meticulous FD lifecycle management and consistent close-on-exec flags to prevent descriptor leaks into children.
-      </p>
-    </section>
-
-    <section class="section">
-      <h2 id="resources">Resources & Further Reading</h2>
-      <div class="resource-list">
-        <div class="item">
-          <div>
-            <a class="external" href="https://man7.org/linux/man-pages/man2/fork.2.html" target="_blank"><code>fork(2)</code>, <code>execve(2)</code>, <code>waitpid(2)</code>, <code>pipe(2)</code>, <code>dup2(2)</code></a>
-            <div class="meta">Authoritative semantics for process creation, execution, waiting, and FD plumbing.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://man7.org/linux/man-pages/man3/exec.3.html" target="_blank"><code>exec(3)</code> family overview</a>
-            <div class="meta">When to use <code>execvp</code> vs. <code>execve</code>, environment handling, and PATH searching.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://docs.python.org/3/library/subprocess.html" target="_blank">Python <code>subprocess</code></a>
-            <div class="meta">Portable process creation and pipelines with <code>Popen</code> and <code>run</code>.</div>
-          </div>
-          <span class="badge">Guide</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="section practice">
-      <div class="title">Practice Tasks <span class="badge">~90–150 min</span></div>
-      <ol>
-        <li><strong>Skeleton REPL (20–30 min):</strong> Implement a prompt loop that reads a line, tokenizes with quotes, and prints the parsed tokens. <em>Success:</em> Spaces and quotes behave like your system shell for simple cases.</li>
-        <li><strong>Foreground Exec (20–30 min):</strong> Add single-command execution (<code>ls -l</code>). <em>Success:</em> Exit status is reported; <code>PATH</code> lookup works; errors print clearly.</li>
-        <li><strong>Redirection & Pipes (25–40 min):</strong> Support <code>&lt;</code>, <code>&gt;</code>, <code>&gt;&gt;</code>, and one pipeline (two commands). <em>Success:</em> <code>echo hello | wc -c</code> and file redirection yield correct results.</li>
-        <li><strong>Background Jobs (20–30 min):</strong> Implement trailing <code>&amp;</code> and job tracking with periodic reaping. <em>Success:</em> <code>sleep 2 &amp;</code> doesn’t block the prompt; a “[bg] pid=…” line appears; zombies are reaped.</li>
-        <li><strong>Built-ins (10–20 min):</strong> Implement <code>cd</code>, <code>exit</code>, <code>help</code>. <em>Success:</em> <code>cd</code> changes the working directory of the shell process; <code>exit</code> terminates cleanly.</li>
-      </ol>
-    </section>
-
-    <section class="section mastery">
-      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
-
-      <details>
-        <summary>1) Explain why <code>cd</code> must be a built-in.</summary>
-        <p><strong>Sample answer:</strong> Changing directories affects the shell’s own process; if done in a child, the parent’s working directory would remain unchanged.</p>
-      </details>
-
-      <details>
-        <summary>2) What causes a pipeline to “hang” at the end?</summary>
-        <p><strong>Sample answer:</strong> A remaining writer fd keeps the pipe open; readers never see EOF. Closing unused write ends in parent/children fixes it.</p>
-      </details>
-
-      <details>
-        <summary>3) Contrast <code>execvp</code> and <code>execve</code>.</summary>
-        <p><strong>Sample answer:</strong> <code>execvp</code> searches <code>PATH</code> and builds <code>argv</code> from a vector; <code>execve</code> requires an absolute/relative path and explicit <code>argv</code>/<code>envp</code>.</p>
-      </details>
-
-      <details>
-        <summary>4) Why is <code>waitpid(-1, &amp;status, WNOHANG)</code> useful in a shell?</summary>
-        <p><strong>Sample answer:</strong> It reaps any finished child without blocking, preventing zombies while keeping the prompt responsive.</p>
-      </details>
-
-      <details>
-        <summary>5) Apply: Implement <code>cmd1 | cmd2 &gt; out.txt</code>. Which FDs are connected where?</summary>
-        <p><strong>Sample answer:</strong> <code>cmd1</code> stdout → pipe write end; <code>cmd2</code> stdin ← pipe read end; <code>cmd2</code> stdout → <code>out.txt</code> via <code>dup2</code>; all other unused pipe ends closed.</p>
-      </details>
-
-      <details>
-        <summary>6) Evaluate: When would you prefer Python <code>subprocess</code> for this project?</summary>
-        <p><strong>Sample answer:</strong> When portability and development speed matter more than learning low-level details; good for quick pipelines and scripting.</p>
-      </details>
-
-      <details>
-        <summary>7) Extend: How would you add a <code>jobs</code> command?</summary>
-        <p><strong>Sample answer:</strong> Maintain a table of {pid, cmd, running}; the built-in iterates entries, reaps first, then prints status lines for still-running jobs.</p>
-      </details>
-    </section>
-
-    <section class="section">
-      <h2 id="recap">Recap & Next Steps</h2>
+      <p>Reload with <code>apparmor_parser -r</code> or distro tooling. For SELinux, use <code>semanage fcontext</code> to label content and <code>restorecon</code> to apply.</p>
+      <h3 id="8-5-5-checklist">8.5.5 Quick Host Hardening Checklist</h3>
       <ul>
-        <li>You built a working REPL that launches processes, manages I/O, and tracks background jobs.</li>
-        <li>You practiced with file descriptors, pipes, and <code>fork/exec</code> or <code>subprocess</code>.</li>
-        <li>You implemented stateful built-ins and learned to avoid zombies.</li>
+        <li>Default-deny firewall; only open needed ports.</li>
+        <li>No password SSH; keys only. Restrict by IP for admin subnets.</li>
+        <li>Services run as dedicated users; least privilege; drop caps.</li>
+        <li>Enable MAC and set <code>no_new_privs</code> + seccomp for services.</li>
+        <li>Mount <code>/tmp</code> with <code>nodev,nosuid,noexec</code>; enable regular <code>fstrim</code> for SSDs.</li>
+        <li>Keep system and firmware patched; subscribe to security repos.</li>
+        <li>Enable audit logging; forward off-box; rotate and protect logs.</li>
       </ul>
-      <p><strong>Up next:</strong> Chapter 9 consolidates lessons with <em>Common Pitfalls & Next Steps</em>—debugging strategies, misconceptions to avoid, and a structured plan for intermediate study.</p>
+      <p><em>Takeaway:</em> Start tight, open only what you must, and make changes visible through logs and reviews.</p>
+    </section>
+
+    <section class="section" id="8-resources">
+      <h2>Resources</h2>
+      <ul class="resource-list">
+        <li class="item"><span>NIST — Security Engineering Principles</span><span class="meta">Concise principles like least privilege, fail-safe defaults, and economy of mechanism. (Free)</span></li>
+        <li class="item"><span>OWASP — Secure Coding & Top 10</span><span class="meta">Developer-focused guidance to prevent injection and auth bugs. (Free)</span></li>
+        <li class="item"><span>SELinux & AppArmor Documentation</span><span class="meta">How to label files, craft policies, and interpret denials. (Free)</span></li>
+        <li class="item"><span>Linux man pages</span><span class="meta"><code>chmod</code>, <code>chown</code>, <code>umask</code>, <code>setfacl</code>/<code>getfacl</code>, <code>setcap</code>/<code>getcap</code>, <code>sudoers</code>, <code>semanage</code>, <code>auditd</code>. (Free)</span></li>
+        <li class="item"><span>Windows Security Fundamentals</span><span class="meta">NTFS ACLs, UAC, AppLocker to map concepts across OSes. (Free)</span></li>
+      </ul>
+    </section>
+
+    <section class="section" id="8-recap-next">
+      <h2>Recap & Next Steps</h2>
+      <ul>
+        <li><strong>Recap:</strong> Security at the OS layer combines identity, policy, and enforcement: AuthN/AuthZ/Audit + encryption + least privilege.</li>
+        <li><strong>Recap:</strong> DAC handles everyday ownership; MAC confines services; RBAC/ABAC scale permissions across teams.</li>
+        <li><strong>Recap:</strong> Escalations often chain simple flaws; layered mitigations (capabilities, MAC, sandboxing) blunt impact.</li>
+        <li><strong>Recap:</strong> Hardening is a living baseline: patch, minimize, restrict, encrypt, observe, and practice recovery.</li>
+        <li><strong>Next:</strong> Chapter 09 is the capstone—build a mini OS simulation that ties together processes, scheduling, memory, files, I/O, concurrency, and security checks.</li>
+      </ul>
     </section>
 
     <nav class="next-prev">
-      <a href="chapters/ch07.html" rel="prev">Previous: OS Architectures & Examples</a>
-      <a href="chapters/ch09.html" rel="next">Next: Common Pitfalls & Next Steps</a>
+      <a class="prev" href="chapters/ch07.html" rel="prev">← Prev: Chapter 07 — Concurrency, Synchronization &amp; Deadlocks</a>
+      <a class="next" href="chapters/ch09.html" rel="next">Next → Chapter 09: Capstone — Mini OS Simulation</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for /chapters/)
-    - [x] <base> present & correct
-    - [x] Canonical nav verbatim; active link correct
-    - [x] Pager prev/next valid (ch07 ↔ ch09)
-    - [x] Sections meet Depth minima (≥1,200 words; ≥2 examples; 1 case; 1 compare/contrast; 1 analogy; ≥1 trade-off)
-    - [x] Practice 3–5 w/ time & success criteria; Mastery 5–7 with answers
-    - [x] ≥8 glossary terms via <abbr>
-
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager prev→ch07, next→ch09
+    - [x] Order: Hero → Numbered Sections → Resources → Recap
+    - [x] ≥1,800 words of prose across sections; headings H1→H2→H3; IDs prefixed 8.*
+    - [x] No external images used; Image Link Audit not required for this chapter
+    - [x] Head/meta complete; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>

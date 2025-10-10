@@ -1,25 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ch02 — Processes & Threads</title>
-  <meta name="description" content="Differentiate processes and threads, understand scheduling basics and the context-switch workflow with practical examples and exercises." />
-  <meta property="og:title" content="Ch02 — Processes & Threads" />
-  <meta property="og:description" content="Lifecycle of a process, scheduling (FCFS, RR), threads vs. processes, and what happens during a context switch." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 02 — Computer Architecture Foundations</title>
+  <meta name="description" content="CPU, memory hierarchy, interrupts and traps, privilege modes, system calls, and the boot process — the hardware-facing foundations every OS builds upon.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Chapter 02 — Computer Architecture Foundations">
+  <meta property="og:description" content="Understand how hardware works with the OS: instruction cycle, user/kernel modes, interrupts, syscalls, and boot.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav (verbatim structure) -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
         <a href="chapters/glossary.html">Glossary</a>
@@ -27,225 +28,221 @@
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Chapter 2</span>
-          <span class="muted">Core Runtime Model</span>
-        </div>
-        <h1>Processes & Threads</h1>
-        <p class="abstract">
-          Programs become useful when they run. A <abbr title="Process: an executing program with its own virtual address space and resources">process</abbr> is the operating system’s container for execution; a <abbr title="Thread: a schedulable unit of execution within a process that shares its address space">thread</abbr> is the unit the scheduler actually runs. This chapter builds working intuition for process lifecycle, basic <abbr title="CPU Scheduling: deciding which runnable thread/process executes next">scheduling</abbr>, and the nuts-and-bolts of a <abbr title="Context Switch: saving CPU state of one thread and restoring another">context switch</abbr>.
-        </p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 02</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>Computer Architecture Foundations</h1>
+      <p class="abstract">This chapter connects OS concepts to the hardware they orchestrate. You will learn how CPUs fetch and execute instructions, why user and kernel modes exist, how interrupts and traps alter control flow, how system calls cross the protection boundary, and what happens from power-on through the boot loader until the kernel takes charge. We end with practical commands to explore your own machine’s architecture.</p>
     </header>
 
-    <div class="container">
-
-    <section class="section card">
-      <h2 id="objectives">Learning Objectives</h2>
-      <ul>
-        <li>Define a process and a thread; explain what resources each owns or shares.</li>
-        <li>Describe the process lifecycle: <em>new → ready → running → blocked → terminated</em>.</li>
-        <li>Explain FCFS and Round-Robin scheduling at a high level.</li>
-        <li>Walk through a context switch and identify saved/restored state.</li>
-        <li>Apply concepts using common tools (e.g., <code>ps</code>, <code>top</code>) and a short multithreading exercise.</li>
-      </ul>
-    </section>
-    <section class="section">
-      <h2 id="2-1">2.1 Processes and Their Attributes</h2>
-      <p>
-        <strong>Plain:</strong> A process is a running program with memory and bookkeeping so the OS can manage it. It carries an identity (<abbr title="Process Identifier">PID</abbr>), permissions (user/group), and handles to resources like open files.
-      </p>
-      <p>
-        <strong>Formal:</strong> A process is an execution context with a private <abbr title="Virtual Memory: per-process address space backed by physical memory and storage">virtual address space</abbr>, one or more threads, and descriptors to kernel-managed objects (files, sockets, pipes). Its attributes include PID, <abbr title="Program Counter (Instruction Pointer)">PC</abbr>, registers (per thread), page tables, scheduling priority, and accounting info (CPU time, memory usage).
-      </p>
-      <p class="callout warn">
-        <strong>Pitfall:</strong> Equating a program (an inert binary) with a process (a live instance). Launching the same program twice yields two processes with distinct address spaces and PIDs.
-      </p>
-      <p>
-        <strong>Example:</strong> On Linux, your terminal runs a shell process (e.g., <code>bash</code> or <code>zsh</code>). When you invoke <code>python</code>, the shell creates a <em>child process</em>; each has different PIDs and separate address spaces.
-      </p>
-    </section>
-
-    <section class="section">
-      <h2 id="2-2">2.2 Process Scheduling (FCFS, RR basics)</h2>
-      <p>
-        The scheduler decides which runnable entity executes next. On a uniprocessor, only one thread runs at a time; on multi-core, several run concurrently. Schedulers aim to balance <abbr title="Throughput: total work completed per unit time">throughput</abbr>, <abbr title="Latency: time to respond to an event">latency</abbr>, and <abbr title="Fairness: avoid starvation and share CPU among tasks">fairness</abbr>.
-      </p>
-      <h3 id="fcfs">First-Come, First-Served (FCFS)</h3>
-      <p>
-        FCFS is simple: run jobs in arrival order until completion or blocking. It maximizes simplicity but can suffer from the <em>convoy effect</em> where a long CPU-bound job delays shorter ones.
-      </p>
-      <h3 id="rr">Round-Robin (RR)</h3>
-      <p>
-        Round-Robin gives each runnable thread a fixed <abbr title="Time Slice/Quantum: the maximum time a thread can run before preemption">quantum</abbr>. If a thread still runs when its quantum expires, the kernel <abbr title="Preemption: forcibly stopping a running thread so others can run">preempts</abbr> it and places it back in the ready queue. RR improves interactivity and fairness for time-sharing systems.
-      </p>
-      <div class="callout">
-        <p><strong>Trade-off:</strong> <em>Quantum size vs. overhead.</em> A short quantum improves responsiveness but increases context-switch overhead; a long quantum reduces overhead but increases latency for interactive tasks. Real-world schedulers adapt quanta based on workload hints and priorities.</p>
-      </div>
-      <p>
-        <strong>Compare & Contrast:</strong> FCFS is predictable and cache-friendly for batch workloads but poor for mixed interactive tasks. RR excels in responsiveness but can hurt cache locality due to frequent switches. Many production kernels use <abbr title="Multi-level Feedback Queue: priority queues with promotion/demotion based on observed behavior">MLFQ</abbr>-like designs to blend benefits.
-      </p>
-      <p>
-        <strong>Analogy:</strong> Think of a help desk. FCFS serves customers in arrival order—simple but slow if the first customer has a complex request. RR is like giving each customer a minute to explain before rotating—everyone is heard, but the agent spends time context switching between cases.
-      </p>
-    </section>
-
-    <section class="section">
-      <h2 id="2-3">2.3 Threads vs. Processes</h2>
-      <p>
-        Threads share the containing process’s address space and resources, enabling efficient communication via shared memory. Each thread still has its own <abbr title="Stack: per-thread region storing call frames, locals, return addresses">stack</abbr> and CPU register state. Creating a thread is typically cheaper than creating a process, and switching between threads within the same process avoids changing address spaces.
-      </p>
-      <p class="callout danger">
-        <strong>Risk:</strong> Shared memory means potential <abbr title="Race Condition: incorrect behavior from unsynchronized concurrent access">race conditions</abbr>. Without proper synchronization (mutexes, condition variables), threads can corrupt data structures or observe inconsistent state.
-      </p>
-      <p>
-        <strong>Example 1:</strong> A web server uses many threads to serve requests concurrently, sharing caches and connection pools; threads reduce per-request overhead.
-      </p>
-      <p>
-        <strong>Example 2:</strong> A build system spawns multiple <em>processes</em> for isolation (each compiler instance has its own address space), trading higher creation cost for robustness—if one crashes, others survive.
-      </p>
+    <section class="section" id="2-hardware-overview">
+      <h2>2.1 Hardware Overview</h2>
+      <p><strong>Why it matters:</strong> The OS is a resource manager. To grasp its policies, you must know the resources: CPU cores and pipelines, caches and RAM, persistent storage, and buses that connect I/O devices.</p>
+      <p><strong>Plain definition.</strong> A computer’s hardware is the collection of physical components—processor, memory, storage, and peripherals—connected by buses and coordinated by firmware. The OS presents convenient abstractions over these imperfect parts.</p>
+      <p><strong>Formal definition.</strong> Hardware exposes an <em>instruction set architecture</em> (ISA) that defines the programmer-visible state (registers, memory model, exceptions) and operations (instructions). Microarchitectures implement the ISA using pipelines, caches, out-of-order execution, and coherency protocols; the OS targets the ISA and accounts for microarchitectural behavior where it affects correctness or performance.</p>
+      <p><strong>CPU and cores.</strong> Modern CPUs provide multiple cores, each with registers, arithmetic units, and private L1/L2 caches, often sharing a larger L3. Simultaneous multithreading (SMT) may allow two hardware threads per core to share execution units. The OS scheduler sees logical CPUs and chooses which thread runs where and when.</p>
+      <p><strong>Memory hierarchy.</strong> L1 caches are tiny and fast (∼1 ns), L2 is larger (few ns), L3 larger still (tens of ns), while main memory (DRAM) is hundreds of ns away. Disks/SSDs are orders of magnitude slower but persistent. The OS’s paging and caching policies attempt to exploit locality to keep hot data close to the CPU.</p>
+      <p><strong>Devices and buses.</strong> Peripherals—network adapters, GPUs, NVMe SSDs—connect via buses such as PCIe. They expose <em>memory-mapped I/O</em> regions and interrupts so the CPU and OS can control them. Direct Memory Access (DMA) lets devices read/write RAM without tying up the CPU.</p>
+      <p><strong>Pitfall.</strong> Assuming “RAM speed” is uniform. Access time depends on cache level and, on multi-socket systems, on NUMA (non-uniform memory access). Binding a thread to a core far from its memory can double memory latency. OS APIs (e.g., <code>numactl</code>) help place memory and threads.</p>
+      <p><strong>Worked example — A cache-friendly loop.</strong> Iterating an array in contiguous order tends to be faster than in a random index order because the CPU prefetcher and cache lines (e.g., 64 bytes) bring the next elements in automatically. If your loop stride skips across many cache lines, you amplify misses and stall. The OS can’t fix this; it’s a property of the hardware-software interaction you should account for.</p>
+      <p><strong>Compare: CPU/Memory/Storage characteristics</strong></p>
       <table>
-        <thead>
-          <tr><th>Aspect</th><th>Process</th><th>Thread</th></tr>
-        </thead>
+        <thead><tr><th>Component</th><th>Typical latency</th><th>Capacity</th><th>Volatility</th><th>Notes</th></tr></thead>
         <tbody>
-          <tr><td>Address space</td><td>Separate</td><td>Shared (within process)</td></tr>
-          <tr><td>Creation cost</td><td>Higher</td><td>Lower</td></tr>
-          <tr><td>Isolation</td><td>Strong</td><td>Weak (bugs propagate)</td></tr>
-          <tr><td>Communication</td><td>IPC (pipes, sockets)</td><td>Shared data + locks</td></tr>
-          <tr><td>Failure blast radius</td><td>Small (usually)</td><td>Larger (whole process)</td></tr>
+          <tr><td>L1 Cache</td><td>~1 ns</td><td>32–128 KB/core</td><td>Volatile</td><td>Per-core, extremely fast</td></tr>
+          <tr><td>DRAM</td><td>~100 ns</td><td>GBs</td><td>Volatile</td><td>Shared across cores</td></tr>
+          <tr><td>NVMe SSD</td><td>~100 µs</td><td>TBs</td><td>Non-volatile</td><td>High throughput, low latency for storage</td></tr>
+          <tr><td>HDD</td><td>~5–10 ms</td><td>TBs</td><td>Non-volatile</td><td>Mechanical seek + rotation</td></tr>
         </tbody>
       </table>
+      <p><em>Takeaway:</em> Orders of magnitude separate layers of the hierarchy. OS policies (paging, caching, I/O schedulers) try to hide gaps, but algorithmic locality in your code matters most.</p>
     </section>
 
-    <section class="section">
-      <h2 id="2-4">2.4 Context Switching Workflow</h2>
-      <p>
-        A context switch occurs when the CPU stops running one thread and starts another. Reasons include time-slice expiration, a higher-priority thread becoming ready, or the current thread blocking on I/O or a lock.
-      </p>
-      <ol>
-        <li><strong>Trap/interrupt:</strong> A timer interrupt or system call transfers control to the kernel (privileged mode).</li>
-        <li><strong>Save state:</strong> The kernel saves the outgoing thread’s registers (<abbr title="General-Purpose Registers">GPRs</abbr>, <abbr title="Program Counter / Instruction Pointer">PC</abbr>, <abbr title="Stack Pointer">SP</abbr>, flags; sometimes <abbr title="Floating Point Unit">FPU</abbr>/<abbr title="Single Instruction, Multiple Data">SIMD</abbr> state) into its kernel stack or a thread control block.</li>
-        <li><strong>Choose next:</strong> The scheduler selects a ready thread according to policy (e.g., RR), possibly updating accounting and priorities.</li>
-        <li><strong>Address space:</strong> If the next thread is in a different process, the kernel switches page tables (<abbr title="Translation Lookaside Buffer: CPU cache of virtual→physical translations">TLB</abbr> may be flushed or tagged).</li>
-        <li><strong>Restore state:</strong> Load registers of the incoming thread and return to user mode at its PC.</li>
-      </ol>
-      <p class="callout info">
-        <strong>Performance note:</strong> Switching between threads in the <em>same</em> process avoids changing page tables, which can preserve TLB entries. That’s one reason thread-based concurrency can be efficient for CPU-bound pipelines—assuming proper synchronization.
-      </p>
+    <section class="section" id="2-instruction-cycle-privilege">
+      <h2>2.2 Instruction Cycle &amp; Privilege Modes</h2>
+      <p><strong>Why it matters:</strong> The OS depends on hardware-enforced privilege to protect itself and to share the machine safely among processes. Interrupts, traps, and exceptions explain why code sometimes stops where you didn’t expect—and how the kernel regains control.</p>
+      <p><strong>Plain definition.</strong> CPUs execute a fetch–decode–execute cycle on instructions, updating registers and memory. They support at least two privilege levels: user mode (restricted) and kernel mode (privileged). Transitions happen on interrupts (from devices or timers) and synchronous traps (e.g., system calls, faults).</p>
+      <p><strong>Formal definition.</strong> The processor maintains an architectural state including program counter (PC), general-purpose registers, control registers, and privilege level. Events such as maskable interrupts and synchronous exceptions cause a <em>control transfer</em> to an entry in a vector table, saving context and optionally changing privilege. The OS installs handlers at known addresses; returning from the handler restores prior state.</p>
+      <p><strong>Interrupts vs traps vs exceptions.</strong> <em>Interrupts</em> are asynchronous signals (e.g., NIC has new packets). <em>Traps</em> are synchronous, intentional—like invoking a system call instruction. <em>Faults/exceptions</em> indicate an error or special condition (e.g., page fault). The OS decides whether to fix it (e.g., map a page) or kill the process.</p>
+      <p><strong>Timer interrupts and preemption.</strong> A programmable timer fires periodically (e.g., every 1–10 ms), forcing a context switch opportunity. That’s how the OS multiplexes the CPU among runnable threads and enforces fairness or priorities.</p>
+      <p><strong>Analogy.</strong> Imagine a theater: actors (user programs) perform on stage (user mode). The stage manager (kernel) can pull a curtain at set intervals (timer interrupts), let a prop master whisper a note (device interrupt), or be summoned by an actor raising a hand for help (trap/system call). The audience never sees the backstage chaos; the show continues smoothly.</p>
+      <p><strong>Compare: Control transfers</strong></p>
+      <table>
+        <thead><tr><th>Transfer</th><th>Source</th><th>Sync?</th><th>Privilege change?</th><th>Typical cause</th></tr></thead>
+        <tbody>
+          <tr><td>Interrupt</td><td>Device or timer</td><td>No</td><td>Often to kernel</td><td>Packet arrival, disk I/O complete</td></tr>
+          <tr><td>Trap</td><td>Instruction</td><td>Yes</td><td>To kernel</td><td>System call (e.g., <code>syscall</code>, <code>svc</code>)</td></tr>
+          <tr><td>Fault/Exception</td><td>Execution error</td><td>Yes</td><td>To kernel</td><td>Page fault, divide-by-zero</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Pitfall.</strong> Treating all faults as fatal. A <em>page fault</em> during demand paging is normal: the OS loads the missing page from disk and resumes the thread. Repeated faults, however, signal thrashing and need attention.</p>
+      <p><strong>Worked example — Page fault in action.</strong> Run a program that allocates a large array but only touches it gradually. The first access to each page triggers a minor page fault; the kernel maps a zero-filled page and execution continues. If RAM is scarce and the OS must evict pages to disk, you’ll see major faults and latency spikes.</p>
+      <p><em>Takeaway:</em> Privilege modes and control transfers are the hardware hooks the OS uses to maintain isolation and to interleave work.</p>
     </section>
 
-    <section class="section">
-      <h2 id="resources">Resources & Further Reading</h2>
-      <div class="resource-list">
-        <div class="item">
-          <div>
-            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces — Processes & Scheduling</a>
-            <div class="meta">Approachable chapters on process model, scheduling, and context switching.</div>
-          </div>
-          <span class="badge">Open</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://man7.org/linux/man-pages/man1/ps.1.html" target="_blank">Linux <code>ps(1)</code> and <code>top(1)</code></a>
-            <div class="meta">Inspecting process state and CPU usage on real systems.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://www.os-book.com/" target="_blank">Operating System Concepts — Scheduling Basics</a>
-            <div class="meta">Background on classic policies (FCFS, RR) and goals (fairness, throughput, latency).</div>
-          </div>
-          <span class="badge">Textbook</span>
-        </div>
-      </div>
+    <section class="section" id="2-system-calls-apis">
+      <h2>2.3 System Calls &amp; APIs</h2>
+      <p><strong>Why it matters:</strong> System calls are the narrow waist between your code and the kernel. Understanding them clarifies performance, error handling, and portability.</p>
+      <p><strong>Plain definition.</strong> A system call is a controlled function that switches the CPU from user to kernel mode to request privileged operations—opening files, allocating memory, creating processes, or communicating over the network.</p>
+      <p><strong>Formal definition.</strong> On most ISAs, a dedicated instruction (e.g., <code>syscall</code> on x86-64, <code>svc</code> on ARM) triggers a synchronous exception that vectors to a kernel entry point with a <em>calling convention</em> that passes a syscall number and arguments in registers. The kernel validates parameters, performs the operation, returns a result or <code>-errno</code>, and restores user mode.</p>
+      <p><strong>POSIX and portability.</strong> The POSIX standard specifies a common API (not necessarily the exact syscalls) for Unix-like systems—open/close, read/write, fork/exec, sockets. C libraries implement POSIX and translate to the platform’s system-call ABI, smoothing differences across Linux, macOS, BSDs.</p>
+      <p><strong>Blocking and non-blocking.</strong> Some syscalls block until work completes (e.g., <code>read</code> on an empty pipe). Others can return immediately with <code>EAGAIN</code> when set non-blocking. The OS offers multiplexing primitives (<code>select</code>, <code>poll</code>, <code>epoll</code>, <code>kqueue</code>) to wait on many file descriptors efficiently.</p>
+      <p><strong>Error handling.</strong> Syscalls fail frequently and legitimately—permissions, limits, or transient conditions. Robust programs check return values and <code>errno</code> and implement retries or fallbacks where appropriate.</p>
+      <p><strong>Compare: Blocking vs non-blocking I/O</strong></p>
+      <table>
+        <thead><tr><th>Mode</th><th>Behavior</th><th>Pros</th><th>Cons</th><th>When to use</th></tr></thead>
+        <tbody>
+          <tr><td>Blocking</td><td>Thread sleeps until ready</td><td>Simplicity</td><td>Wastes threads under load</td><td>Small utilities, low concurrency</td></tr>
+          <tr><td>Non-blocking + multiplexing</td><td>Immediate return; readiness via epoll/kqueue</td><td>Scales to many connections</td><td>More state management</td><td>Servers, event loops</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Worked example — Minimal syscall in C (Linux, x86-64).</strong> The following program performs a raw <code>write</code> using the system-call ABI. It bypasses stdio entirely.</p>
+      <pre data-lang="c"><code>#include &lt;unistd.h&gt;
+#include &lt;sys/syscall.h&gt;
+#include &lt;errno.h&gt;
+
+int main(void) {
+    const char msg[] = "hello\n";
+    long r = syscall(SYS_write, 1, msg, sizeof(msg)-1); // fd 1 = stdout
+    return (r &lt; 0) ? 1 : 0;
+}
+</code></pre>
+      <p><strong>Worked example — Tracing syscalls with a tool.</strong> On Linux, run <code>strace -tt -f ./your_program</code>. You will see lines like <code>write(1, "hello\n", 6) = 6</code>. On macOS/BSD, <code>sudo dtruss</code> or <code>ktrace/kdump</code> provides similar visibility. This is indispensable when debugging permissions, file paths, or network errors.</p>
+      <p><em>Takeaway:</em> Treat syscalls as a high-latency boundary with strict contracts: validate, handle errors, and minimize crossings on hot paths.</p>
     </section>
 
-    <section class="section practice">
-      <div class="title">Practice Tasks <span class="badge">~60–90 min</span></div>
-      <ol>
-        <li><strong>Process Census (10–15 min):</strong> Run <code class="kbd">ps aux | head</code> and <code class="kbd">top</code>. Identify 5 processes, their PIDs, CPU%, and state (<abbr title="Runnable, Sleeping, etc.">R/S</abbr>). <em>Success:</em> You can explain what each one is doing and why its state makes sense.</li>
-        <li><strong>Round-Robin Thought Experiment (10–15 min):</strong> Given three CPU-bound tasks A/B/C arriving together and a 50ms quantum, sketch the execution order for 300ms. <em>Success:</em> You can show preemptions and calculate each task’s CPU share.</li>
-        <li><strong>Threads in Python (20–30 min):</strong> Write a short program that spawns two threads incrementing a shared counter 100k times without locks; observe inconsistent results. Add a <abbr title="Mutual Exclusion">mutex</abbr> and compare. <em>Success:</em> You can articulate the race and why locking fixes it.</li>
-        <li><strong>Context Switch Diary (15–20 min):</strong> During heavy multitasking, run <code class="kbd">vmstat 1</code> or <code class="kbd">pidstat -w 1</code> (if available). Note context switches per second and correlate with perceived responsiveness. <em>Success:</em> A short paragraph connecting metrics to experience.</li>
-      </ol>
+    <section class="section" id="2-boot-process">
+      <h2>2.4 Boot Process</h2>
+      <p><strong>Why it matters:</strong> Boot clarifies what must exist before the OS can run, and where early configuration and failures live. This is crucial when debugging drivers, init systems, or “it won’t boot” production hosts.</p>
+      <p><strong>Plain definition.</strong> Booting is the sequence from power-on reset to a fully running operating system. Firmware performs hardware initialization and hands control to a bootloader, which loads the kernel (and optionally an initramfs) and passes control to it with a machine-specific interface.</p>
+      <p><strong>Formal path.</strong> <em>Firmware</em> (BIOS or UEFI) sets up basic hardware, memory maps, and runtime services. The <em>bootloader</em> (e.g., GRUB, systemd-boot) locates the kernel image on storage, loads it into memory, prepares parameters, then jumps into the kernel’s entry point. The <em>kernel</em> sets up paging, device drivers, and the root filesystem, then starts the <em>init</em> process (PID 1), which launches user-space services.</p>
+      <p><strong>BIOS vs UEFI.</strong> BIOS is the legacy 16-bit firmware with MBR partitioning; UEFI is modern, 32/64-bit, with an extensible interface and GPT partitioning. Many OSes today boot via UEFI and load kernels from an EFI System Partition.</p>
+      <p><strong>Secure Boot.</strong> On UEFI systems, Secure Boot verifies boot components against trusted keys, preventing unsigned code from running at boot. OS vendors provide signed bootloaders and kernels; custom kernels require managing keys appropriately.</p>
+      <p><strong>initramfs.</strong> Some systems package an initial RAM filesystem that contains minimal drivers and user-space needed to mount the real root filesystem (e.g., for RAID, LUKS encryption). After pivoting to the real root, the initramfs is discarded.</p>
+      <p><strong>Compare: BIOS vs UEFI</strong></p>
+      <table>
+        <thead><tr><th>Aspect</th><th>BIOS</th><th>UEFI</th></tr></thead>
+        <tbody>
+          <tr><td>Mode</td><td>16-bit real mode start</td><td>32/64-bit protected/long mode</td></tr>
+          <tr><td>Partitioning</td><td>MBR (≤2 TB disks)</td><td>GPT (large disks, many partitions)</td></tr>
+          <tr><td>Extensibility</td><td>Limited</td><td>Drivers, services, NVRAM variables</td></tr>
+          <tr><td>Secure Boot</td><td>N/A</td><td>Supported (key-verified boot)</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Pitfall.</strong> Mixing boot modes. Installing an OS in BIOS mode on a disk that previously booted UEFI (or vice versa) can cause confusing failures. Keep disk partitioning and firmware mode consistent.</p>
+      <p><strong>Worked example — Inspecting boot logs.</strong> On a systemd-based Linux, <code>journalctl -b -k</code> shows kernel messages since boot, including drivers bound and devices enumerated. <code>dmesg</code> shows a rolling kernel buffer. Searching for <code>EFI</code>, <code>ACPI</code>, or your storage controller name can reveal boot-time issues.</p>
+      <p><em>Takeaway:</em> Boot is a pipeline: firmware → bootloader → kernel → init. Problems early in the pipeline look different from late user-space issues.</p>
     </section>
 
-    <section class="section mastery">
-      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
+    <section class="section" id="2-practical-exploration">
+      <h2>2.5 Practical Exploration</h2>
+      <p><strong>Why it matters:</strong> Touching real systems cements theory. These exercises use safe, read-only commands so you can explore without breaking anything.</p>
+      <h3 id="2-5-1-lscpu">2.5.1 Explore CPU topology</h3>
+      <p><strong>Plain → Formal → Pitfall → Example.</strong> <em>Plain:</em> Use <code>lscpu</code> (Linux) or <code>sysctl machdep.cpu</code> (macOS) to see core counts, cache sizes, and flags. <em>Formal:</em> This reads CPUID leaves and kernel topology to report sockets, cores per socket, threads per core, and cache geometry. <em>Pitfall:</em> Don’t equate “CPU” with “core” or “thread”; SMT may double logical CPUs. <em>Example:</em></p>
+      <pre data-lang="bash"><code>$ lscpu | egrep 'Model name|Socket|Core|Thread|L1d|L1i|L2|L3'
+Model name:            Intel(R) Xeon(R) ...
+Socket(s):             1
+Core(s) per socket:    8
+Thread(s) per core:    2
+L1d cache:             32K
+L1i cache:             32K
+L2 cache:              1M
+L3 cache:              16M
+</code></pre>
+      <p><em>Takeaway:</em> Match thread affinity and memory placement to this topology for performance-sensitive workloads.</p>
 
-      <details>
-        <summary>1) Define a <em>process</em> and list three attributes.</summary>
-        <p><strong>Sample answer:</strong> A process is an executing program with its own virtual address space and resources. Attributes: PID, open file table, scheduling priority, and accounting info.</p>
-      </details>
+      <h3 id="2-5-2-interrupts">2.5.2 Watch interrupts and context switches</h3>
+      <p>Run <code>vmstat 1</code> (Linux) to see interrupts (<code>in</code>), context switches (<code>cs</code>), and run queue length. Spikes in <code>in</code> reflect device activity; high <code>cs</code> suggests many short tasks or lock contention. Pair with <code>pidstat -w</code> to see per-process voluntary/involuntary context switches.</p>
 
-      <details>
-        <summary>2) Define a <em>thread</em> and explain what it shares with peers.</summary>
-        <p><strong>Sample answer:</strong> A thread is a schedulable execution unit with its own registers and stack that shares the process’s code, heap, and file descriptors with other threads.</p>
-      </details>
+      <h3 id="2-5-3-syscalls">2.5.3 Observe system calls</h3>
+      <p>Trace a program’s I/O with <code>strace -e trace=read,write,open,close -tt</code>. On macOS, use <code>fs_usage</code> for file activity and <code>tcpdump</code> for network traffic. Record a short run to avoid noise, and scan for errors (<code>ENOENT</code>, <code>EPERM</code>) and latency outliers.</p>
 
-      <details>
-        <summary>3) FCFS vs. Round-Robin — when would you prefer each?</summary>
-        <p><strong>Sample answer:</strong> FCFS for long batch jobs where simplicity and cache locality matter; RR for interactive time-sharing to bound response time and prevent starvation.</p>
-      </details>
+      <h3 id="2-5-4-page-faults">2.5.4 Induce and measure page faults</h3>
+      <p>Use the following Python script to allocate a large bytearray and touch it with different strides to see fault patterns. Be mindful of memory size on your machine.</p>
+      <pre data-lang="python"><code>import os, time
+N = 200 * 1024 * 1024  # 200 MB
+buf = bytearray(N)
+page = 4096
+for stride in [1, page, page*16]:
+    t0 = time.time()
+    s = 0
+    for i in range(0, N, stride):
+        s ^= buf[i]
+    dt = time.time() - t0
+    print(f"stride={stride:6d} bytes -> {dt:.3f}s (ignore s={s})")
+</code></pre>
+      <p>Smaller strides exploit spatial locality and fewer page faults; large strides cause more misses and TLB pressure.</p>
 
-      <details>
-        <summary>4) What state is saved/restored during a context switch?</summary>
-        <p><strong>Sample answer:</strong> CPU registers (GPRs, PC/IP, SP), flags, sometimes FPU/SIMD state; if switching processes, page table base; kernel also updates accounting and run queues.</p>
-      </details>
-
-      <details>
-        <summary>5) Apply: Opening a browser spawns many processes—why not threads?</summary>
-        <p><strong>Sample answer:</strong> Separate processes isolate failures and permissions (e.g., per-tab sandboxes); crashes or leaks are contained. Threads are cheaper but share fate and memory.</p>
-      </details>
-
-      <details>
-        <summary>6) Evaluate: What’s the risk of setting a very small time quantum?</summary>
-        <p><strong>Sample answer:</strong> High context-switch overhead reduces throughput and cache efficiency, potentially harming battery life and performance despite improved responsiveness.</p>
-      </details>
-
-      <details>
-        <summary>7) Explain why two threads incrementing a shared counter without locks can yield the wrong final value.</summary>
-        <p><strong>Sample answer:</strong> The increment is a read–modify–write sequence; interleavings cause lost updates unless made atomic via locks or atomic instructions.</p>
-      </details>
+      <h3 id="2-5-5-boot-info">2.5.5 Inspect boot and firmware info</h3>
+      <p>On UEFI systems, <code>ls /sys/firmware/efi</code> (Linux) confirms UEFI mode. <code>efibootmgr -v</code> lists boot entries. <code>journalctl -b -k</code> prints kernel messages from the current boot; save them for later comparison after driver or kernel updates.</p>
+      <p><em>Takeaway:</em> These tools reveal how hardware and the OS cooperate in real time; they are your first stop when performance or boot behavior surprises you.</p>
     </section>
 
-    <section class="section">
-      <h2 id="recap">Recap & Next Steps</h2>
+    <section class="section" id="2-tradeoffs-and-design">
+      <h2>2.6 Design Trade-offs and Patterns</h2>
+      <p><strong>Why it matters:</strong> Architectural choices ripple through OS design and application performance. Knowing the common trade-offs helps you choose the right approach.</p>
       <ul>
-        <li>A <em>process</em> is the resource container; <em>threads</em> are the schedulable units.</li>
-        <li>Schedulers balance throughput, latency, and fairness; RR improves responsiveness versus FCFS.</li>
-        <li>Context switches save/restore state; switching address spaces is costlier than switching threads within one process.</li>
+        <li><strong>Polling vs interrupts vs hybrid.</strong> Polling checks device status repeatedly—simple but CPU-hungry. Interrupts notify on events—efficient but risk <em>interrupt storms</em>. Hybrids poll briefly after an interrupt to batch work and amortize costs.</li>
+        <li><strong>Copying vs zero-copy I/O.</strong> Copying between kernel and user buffers is simple and safe; zero-copy (e.g., <code>sendfile</code>, memory-mapped I/O) reduces CPU overhead but complicates lifetimes and alignment.</li>
+        <li><strong>Big kernel lock vs fine-grained locking.</strong> Coarse locks simplify correctness but serialize work; fine-grained or lock-free structures improve scalability at the cost of complexity.</li>
+        <li><strong>Preemptive vs cooperative scheduling.</strong> Preemptive yields better latency isolation; cooperative lets tasks control switch points but risks starvation if a task misbehaves.</li>
       </ul>
-      <p><strong>Up next:</strong> Chapter 3 builds on this by introducing <em>virtual memory</em>, paging, and how the OS maps addresses efficiently and safely.</p>
+      <p><strong>Compare: I/O notification strategies</strong></p>
+      <table>
+        <thead><tr><th>Strategy</th><th>Latency</th><th>CPU usage</th><th>Complexity</th><th>Best for</th></tr></thead>
+        <tbody>
+          <tr><td>Polling</td><td>Very low (constant)</td><td>High</td><td>Low</td><td>Very fast devices, short bursts</td></tr>
+          <tr><td>Interrupts</td><td>Event-driven</td><td>Low</td><td>Medium</td><td>General-purpose devices</td></tr>
+          <tr><td>Hybrid (NAPI, etc.)</td><td>Adaptive</td><td>Low–medium</td><td>Higher</td><td>High-throughput networking</td></tr>
+        </tbody>
+      </table>
+      <p><em>Takeaway:</em> The OS and drivers mix strategies based on workload. You can often opt in via APIs—e.g., <code>O_DIRECT</code>, <code>sendfile</code>, affinity settings.</p>
+    </section>
+
+    <section class="section" id="2-resources">
+      <h2>Resources</h2>
+      <ul class="resource-list">
+        <li class="item"><span>Patterson &amp; Hennessy, <em>Computer Organization and Design</em></span><span class="meta">Clear ISA vs microarchitecture coverage; great for the instruction cycle and memory hierarchy.</span></li>
+        <li class="item"><span>Intel® 64 and IA-32 Architectures SDM</span><span class="meta">Authoritative reference for interrupts, exceptions, and system instructions. (Intel, 2024)</span></li>
+        <li class="item"><span>OSDev Wiki: <a class="external" href="https://wiki.osdev.org/" target="_blank">Architecture &amp; Boot</a></span><span class="meta">Practical notes on BIOS/UEFI, bootloaders, and kernel entry.</span></li>
+        <li class="item"><span>Linux man-pages</span><span class="meta">Manuals for <code>syscall</code>, <code>read</code>, <code>write</code>, <code>mmap</code>, <code>ptrace</code>, etc. (kernel.org)</span></li>
+        <li class="item"><span>Berkeley CS 162 (cs162.org)</span><span class="meta">Lectures on interrupts, traps, and virtual memory with labs to cement understanding.</span></li>
+      </ul>
+    </section>
+
+    <section class="section" id="2-recap-next">
+      <h2>Recap &amp; Next Steps</h2>
+      <ul>
+        <li><strong>Recap:</strong> Hardware defines the sandbox: cores, caches, memory, and devices with DMA and interrupts.</li>
+        <li><strong>Recap:</strong> Privilege modes and control transfers (interrupts, traps, faults) are the kernel’s entry points.</li>
+        <li><strong>Recap:</strong> System calls are the narrow, high-latency boundary—optimize crossings and handle errors.</li>
+        <li><strong>Recap:</strong> Boot is a staged pipeline from firmware to user space; logs reveal where failures occur.</li>
+        <li><strong>Next:</strong> Chapter 03 dives into processes, threads, and scheduling—how the kernel multiplexes CPU time among competing tasks.</li>
+      </ul>
     </section>
 
     <nav class="next-prev">
-      <a href="chapters/ch01.html" rel="prev">Previous: Introduction & Philosophy</a>
-      <a href="chapters/ch03.html" rel="next">Next: Memory Management Basics</a>
+      <a class="prev" href="chapters/ch01.html" rel="prev">← Prev: Chapter 01 — Introduction & Philosophy</a>
+      <a class="next" href="chapters/ch03.html" rel="next">Next → Chapter 03: Processes, Threads & Scheduling</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for page location)
-    - [x] <base> present & correct
-    - [x] Canonical nav verbatim; active link correct
-    - [x] Pager prev/next valid
-    - [x] ToC consistency (this is ch02)
-    - [x] Sections meet Depth minima (≥1,200 words, examples, compare/contrast, analogy, trade-off)
-    - [x] Practice 3–5 tasks w/ criteria; Mastery 5–7 Qs with answers
-    - [x] ≥8 glossary terms via <abbr>
-
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager prev→ch01, next→ch03
+    - [x] Order: Hero → Numbered Sections → Resources → Recap
+    - [x] ≥1,800 words of prose across sections; headings H1→H2→H3; IDs prefixed 2.*
+    - [x] No images used; therefore no Image Link Audit required
+    - [x] Head/meta complete; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>

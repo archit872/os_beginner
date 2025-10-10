@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 10 — Pitfalls, Debugging & Next Steps</title>
+  <meta name="description" content="Common OS mistakes, systematic debugging (strace, gdb, valgrind), performance profiling, and a roadmap from beginner to intermediate systems programming.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Chapter 10 — Pitfalls, Debugging & Next Steps">
+  <meta property="og:description" content="Avoid costly mistakes, learn a disciplined debugging workflow, profile performance, and plan your next milestones in systems engineering.">
+  <base href="../">
+  <link rel="stylesheet" href="styles/theme.css">
+  <script src="scripts/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- Canonical Top Navigation -->
+  <nav class="app-nav">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="chapters/appendix.html">Appendix</a>
+        <a href="chapters/glossary.html">Glossary</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 10</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
+      </div>
+      <h1>Pitfalls, Debugging & Next Steps</h1>
+      <p class="abstract">Systems are unforgiving: a tiny race, a missing <code>fsync</code>, or a misread of <code>RSS</code> can undo weeks of effort. This chapter distills the most common mistakes beginner systems engineers make, shows a disciplined debugging workflow with the core tools, introduces performance profiling that separates CPU from I/O and lock contention, and lays out a practical roadmap to reach the intermediate level. The goal is pragmatic: fewer outages, faster root causes, and steady progress toward mastery.</p>
+    </header>
+
+    <section class="section" id="10-common-pitfalls">
+      <h2>10.1 Common Pitfalls (and How to Avoid Them)</h2>
+      <p><strong>Why it matters:</strong> Many incidents are repeats of old mistakes. Knowing the patterns lets you avoid them outright or recognize them quickly under pressure.</p>
+
+      <h3 id="10-1-1-mem"><span>10.1.1 Misreading Memory Metrics</span></h3>
+      <p><strong>Plain.</strong> <em>VSZ</em> (virtual size) is not RAM; <em>RSS</em> (resident) excludes file cache that helps you; “free” can be low even when the system is healthy.</p>
+      <p><strong>Formal.</strong> Virtual memory maps include file-backed regions and anonymous pages; only resident anonymous and file-backed pages occupy RAM now. The kernel maintains page cache, reclaimable under pressure. <em>MemAvailable</em> estimates reclaimable memory without heavy swap.</p>
+      <p><strong>Pitfall.</strong> Killing processes because “free memory is near zero.”</p>
+      <p><strong>Example.</strong> A service shows 90% memory used but <code>vmstat</code> reports no swapping. Inspect <code>/proc/meminfo</code> and <code>smaps</code>; you find most memory is cache for hot files. Leave it alone; optimize only if major faults rise.</p>
+
+      <h3 id="10-1-2-fs"><span>10.1.2 Unsafe File Updates</span></h3>
+      <p><strong>Plain.</strong> Writing a file and assuming the new content survives a crash.</p>
+      <p><strong>Formal.</strong> Buffered writeback reorders data and metadata unless forced; atomicity comes from <code>rename</code> + <code>fsync(file)</code> + <code>fsync(dir)</code> on journaling filesystems.</p>
+      <p><strong>Pitfall.</strong> Updating configs in place; after a power loss you get a zero-length file.</p>
+      <p><strong>Example.</strong> Use the temp-then-rename pattern and verify directory durability by <code>fsync</code>ing its file descriptor.</p>
+
+      <h3 id="10-1-3-conc"><span>10.1.3 Concurrency Races Hidden by “Works on My Machine”</span></h3>
+      <p><strong>Plain.</strong> Tests pass locally but fail under load due to missing synchronization or unsafe publication.</p>
+      <p><strong>Formal.</strong> If two conflicting accesses are not ordered by <em>happens-before</em>, behavior is undefined. Compilers/CPUs reorder; caches delay visibility.</p>
+      <p><strong>Pitfall.</strong> Using <code>sleep()</code> to “wait for readiness.”</p>
+      <p><strong>Example.</strong> Replace sleeps with condition variables or process <code>wait()</code>; add explicit barriers or locks around shared state.</p>
+
+      <h3 id="10-1-4-signals"><span>10.1.4 Signal Mishandling</span></h3>
+      <p><strong>Plain.</strong> Writing complex logic in signal handlers or calling non-async-signal-safe functions.</p>
+      <p><strong>Formal.</strong> Only a small set of functions are async-signal-safe. Handlers should set a flag or write to a pipe; the main loop should act.</p>
+      <p><strong>Pitfall.</strong> Calling <code>malloc</code>/<code>printf</code> in a handler, causing deadlocks.</p>
+      <p><strong>Example.</strong> Use <code>signalfd</code> (Linux) or self-pipe trick: handler writes one byte to a pipe; the event loop wakes, reads it, and exits cleanly.</p>
+
+      <h3 id="10-1-5-fd"><span>10.1.5 File-Descriptor Leaks & Limits</span></h3>
+      <p><strong>Plain.</strong> Processes mysteriously fail with <code>EMFILE</code> or <code>ENFILE</code>.</p>
+      <p><strong>Formal.</strong> Each process has <em>RLIMIT_NOFILE</em>; the system has a global limit. Open descriptors persist across <code>exec</code> unless <code>FD_CLOEXEC</code> is set.</p>
+      <p><strong>Pitfall.</strong> Forgetting <code>O_CLOEXEC</code> when spawning children, leaking sockets into subprocesses.</p>
+      <p><strong>Example.</strong> Audit with <code>ls -l /proc/&lt;pid&gt;/fd</code> and set CLOEXEC on every fd you do not intend to inherit.</p>
+
+      <h3 id="10-1-6-nonblocking"><span>10.1.6 Nonblocking I/O Misuse</span></h3>
+      <p><strong>Plain.</strong> Assuming <code>write()</code> sends all bytes on sockets or pipes.</p>
+      <p><strong>Formal.</strong> Nonblocking I/O can return <code>EAGAIN</code> or short counts; you must buffer and retry based on readiness (epoll/kqueue/select).</p>
+      <p><strong>Pitfall.</strong> Dropped log lines in a high-throughput service.</p>
+      <p><strong>Example.</strong> Wrap sockets in a retry loop that respects backpressure; test with small socket buffers to force short writes.</p>
+
+      <h3 id="10-1-7-time"><span>10.1.7 Time, Clocks & Scheduling Assumptions</span></h3>
+      <p><strong>Plain.</strong> Treating sleep durations and timers as precise.</p>
+      <p><strong>Formal.</strong> General-purpose OS schedulers are not real time. Timers have jitter; CPU frequency scaling and contention add variance.</p>
+      <p><strong>Pitfall.</strong> Assuming <code>sleep(10)</code> wakes exactly at 10 ms; depending on wall-clock time for ordering across machines.</p>
+      <p><strong>Example.</strong> Use monotonic clocks for intervals; add deadlines with graceful slack; avoid tight polling loops unless necessary.</p>
+
+      <h3 id="10-1-8-net"><span>10.1.8 Networking Footguns</span></h3>
+      <p><strong>Plain.</strong> Debugging app code when the problem is actually MTU, DNS, or TLS.</p>
+      <p><strong>Formal.</strong> Packetization, PMTUD, retransmissions, and handshake failures can masquerade as app timeouts.</p>
+      <p><strong>Pitfall.</strong> Disabling Nagle/Delays indiscriminately; mixing blocking and nonblocking modes; forgetting to set <code>SO_REUSEADDR</code> for quick restarts.</p>
+      <p><strong>Example.</strong> Reproduce with <code>tc netem</code> to add latency/loss; confirm behavior with <code>ss -tpi</code> and <code>tcpdump</code>.</p>
+
+      <h3 id="10-1-9-builds"><span>10.1.9 Reproducibility & Environment Drift</span></h3>
+      <p><strong>Plain.</strong> “It fails only in production.”</p>
+      <p><strong>Formal.</strong> Different kernels, glibc versions, mount options, or ulimits change behavior. Without recording environment, bugs are non-reproducible.</p>
+      <p><strong>Pitfall.</strong> Relying on implicit PATH or locale.</p>
+      <p><strong>Example.</strong> Capture <code>uname -a</code>, <code>ldd</code> outputs, ulimits, and sysctls in bug reports; pin base images and package versions.</p>
+
+      <h3 id="10-1-10-security"><span>10.1.10 Security Blind Spots</span></h3>
+      <p><strong>Plain.</strong> Running everything as root and leaving secrets on disk with world-readable permissions.</p>
+      <p><strong>Formal.</strong> Least privilege, capabilities, and MAC reduce blast radius; audit logs provide accountability.</p>
+      <p><strong>Pitfall.</strong> SUID binaries or scripts invoking the shell with untrusted inputs.</p>
+      <p><strong>Example.</strong> Drop to dedicated service users; apply <code>setcap</code> instead of SUID; validate inputs; add AppArmor/SELinux profiles.</p>
+
+      <p><em>Analogy.</em> Think of a cockpit checklist. Pilots avoid disasters not by heroics but by eliminating common failure modes systematically. Adopt your own pre-flight for deployments: permissions, limits, logging, health checks, rollback plan.</p>
+      <p><em>Takeaway:</em> Most production incidents rhyme. Build muscle memory with checklists and code patterns that address these classes directly.</p>
+    </section>
+
+    <section class="section" id="10-debugging">
+      <h2>10.2 Debugging System-Level Code</h2>
+      <p><strong>Why it matters:</strong> Debugging is a method, not a vibe. A consistent workflow cuts time-to-root-cause and avoids cargo-cult fixes.</p>
+      <h3 id="10-2-1-method">10.2.1 A Disciplined Workflow</h3>
+      <ol>
+        <li><strong>Make it fail on demand.</strong> Reduce to the smallest reproducible case; control inputs; pin versions.</li>
+        <li><strong>Observe before changing.</strong> Turn on logging; capture <code>strace</code>/<code>perf</code> traces; snapshot <code>/proc</code> state.</li>
+        <li><strong>Form a hypothesis.</strong> From evidence, choose the most plausible cause; list predictions that would be true if the hypothesis holds.</li>
+        <li><strong>Design a decisive test.</strong> Pick an experiment that would clearly support or refute the hypothesis.</li>
+        <li><strong>Change one variable.</strong> Apply the smallest fix; rerun; compare measurements. Keep notes.</li>
+      </ol>
+      <p><em>Tip:</em> Automate repros with a minimal script and keep it in version control. Good repros become regression tests.</p>
+
+      <h3 id="10-2-2-toolkit">10.2.2 Core Toolkit</h3>
+      <ul>
+        <li><strong><code>strace</code> / <code>ktrace</code> / <code>truss</code>:</strong> Trace syscalls; reveal <code>ENOENT</code>, <code>EACCES</code>, blocking <code>read</code>/<code>write</code>, and unexpected <code>futex</code> waits.</li>
+        <li><strong><code>ltrace</code>:</strong> Trace library calls to catch misuse of libc and dynamic linking issues.</li>
+        <li><strong><code>gdb</code>:</strong> Breakpoints, watchpoints, core dumps; inspect threads and locks; <code>bt</code> shows call stacks; <code>info threads</code> locates stalls.</li>
+        <li><strong>Record & replay:</strong> Tools like <em>rr</em> (where available) time-travel through a failing run; perfect for heisenbugs.</li>
+        <li><strong>Memory checkers:</strong> Valgrind (Memcheck), ASan/UBSan/MSan catch overflows, UAF, and undefined behavior.</li>
+        <li><strong>Files & locks:</strong> <code>lsof</code>, <code>lslocks</code> surface fd leaks and lock holders; <code>fuser</code> reveals processes using a file or port.</li>
+        <li><strong>Procfs:</strong> <code>/proc/&lt;pid&gt;/maps</code>, <code>smaps</code>, <code>status</code>, <code>stack</code>; check RSS growth, threads, and wait channels.</li>
+      </ul>
+
+      <h3 id="10-2-3-examples">10.2.3 Worked Examples</h3>
+      <p><strong>Example A — The program “hangs.”</strong> Run <code>strace -tt -f -p &lt;pid&gt;</code>. You see repeated <code>futex(…, FUTEX_WAIT_PRIVATE, …)</code>. In <code>gdb</code>, <code>thread apply all bt</code> shows one thread holding a mutex while doing blocking I/O. Fix: move I/O outside the critical section or replace the global lock with finer-grained locks.</p>
+      <p><strong>Example B — Silent data loss.</strong> A log writer “sometimes” loses lines. <code>strace</code> reveals short <code>write</code>s and <code>EAGAIN</code> on a nonblocking socket. Solution: implement buffered retries and backpressure; consider <code>sendfile</code> to reduce copies and syscalls.</p>
+      <p><strong>Example C — Crash only under optimization.</strong> ASan flags a UAF; <code>objdump -d</code> and <code>readelf -Ws</code> confirm inlined functions changed timing. Root cause: double-free in an error path. Fix the logic; compiler behavior was merely exposing it.</p>
+
+      <h3 id="10-2-4-signals">10.2.4 Crashes, Cores & Signals</h3>
+      <ul>
+        <li>Enable core dumps (<code>ulimit -c unlimited</code>); configure <code>/proc/sys/kernel/core_pattern</code>.</li>
+        <li>Handle <code>SIGTERM</code> for graceful shutdown; reserve <code>SIGKILL</code> for last resort. Avoid complex work in signal handlers.</li>
+        <li>Use <code>addr2line</code> with debug symbols to map addresses to source lines for postmortems.</li>
+      </ul>
+
+      <p><em>Takeaway:</em> Debugging is evidence-driven. Trace first; hypothesize second; change last.</p>
+    </section>
+
+    <section class="section" id="10-profiling">
+      <h2>10.3 Performance Profiling</h2>
+      <p><strong>Why it matters:</strong> “It’s slow” is not a diagnosis. Profiling tells you if the culprit is CPU, memory, I/O, locks, or the network—and where to focus effort.</p>
+
+      <h3 id="10-3-1-sampling">10.3.1 Sampling vs Tracing</h3>
+      <p><strong>Plain.</strong> <em>Sampling</em> interrupts the program periodically to record stacks (low overhead, statistical); <em>tracing</em> records every event (high fidelity, more overhead).</p>
+      <p><strong>Formal.</strong> Sampling converges with sufficient time; tracing yields ground truth for instrumented paths but can perturb behavior. Choose based on the question.</p>
+      <p><strong>Compare: Profiling approaches</strong></p>
+      <table>
+        <thead><tr><th>Approach</th><th>Overhead</th><th>Resolution</th><th>Best for</th><th>Tools</th></tr></thead>
+        <tbody>
+          <tr><td>CPU sampling</td><td>Low</td><td>Instruction-level over time</td><td>Hot code paths</td><td><code>perf record/report</code>, language profilers</td></tr>
+          <tr><td>eBPF tracing</td><td>Low–Medium</td><td>Event-level</td><td>Syscalls, I/O, locks</td><td><code>bpftrace</code>, <code>bcc</code> tools</td></tr>
+          <tr><td>Application tracing</td><td>Medium</td><td>Span-level</td><td>Distributed latency</td><td>OpenTelemetry, Jaeger</td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="10-3-2-cpu">10.3.2 CPU & Lock Profiling</h3>
+      <ul>
+        <li><strong>CPU:</strong> <code>perf stat</code> for cycles, instructions, cache/TLB metrics; <code>perf record</code> + <code>report</code> to find hot functions.</li>
+        <li><strong>Flame graphs:</strong> Convert samples to a folded stack and visualize to see where time aggregates.</li>
+        <li><strong>Locks:</strong> <code>perf lock</code> or eBPF-based lock profiling to find contended mutexes and convoy effects.</li>
+      </ul>
+
+      <h3 id="10-3-3-io">10.3.3 I/O & Memory Profiling</h3>
+      <ul>
+        <li><strong>I/O:</strong> <code>iostat -xz</code>, <code>pidstat -d</code>, <code>blktrace</code> to correlate queue depth with latency.</li>
+        <li><strong>Memory:</strong> <code>pmap</code>/<code>smaps</code> for RSS; ASan/heaptrack/Massif for leaks and churn; watch major faults with <code>perf</code> or <code>vmstat</code>.</li>
+        <li><strong>Network:</strong> <code>ss -tpi</code>, <code>ethtool -S</code>, <code>tcpdump</code> for retransmits and offload issues.</li>
+      </ul>
+
+      <h3 id="10-3-4-examples">10.3.4 Worked Examples</h3>
+      <p><strong>Example D — CPU-bound hot loop.</strong> <code>perf stat</code> shows high cycles/instruction and few cache misses. <code>perf report</code> points to a tight parser. Fix: replace string-by-string parsing with a finite-state machine and SIMD-friendly scans; throughput doubles.</p>
+      <p><strong>Example E — Tail latency spikes.</strong> p99 response time surges during compaction. <code>iostat</code> shows device at 100% with large writeback; throttling background flush and isolating logs to a separate device stabilizes p99.</p>
+      <p><strong>Example F — “Slow network.”</strong> <code>ss</code> reveals zero-window probes: receiver can’t keep up. Increasing receive buffers and fixing a single-threaded consumer removes the bottleneck.</p>
+
+      <p><em>Takeaway:</em> Start with a system overview, then drill down: CPU → memory → I/O → network → locks. Always correlate with workload and time.</p>
+    </section>
+
+    <section class="section" id="10-roadmap">
+      <h2>10.4 Path to the Intermediate Level</h2>
+      <p><strong>Why it matters:</strong> Momentum matters. A concrete roadmap turns curiosity into capability.</p>
+      <h3 id="10-4-1-skills">10.4.1 Skills to Level Up</h3>
+      <ul>
+        <li><strong>Language depth:</strong> Become fluent in C (pointers, memory, UB) and one systems language with safety (Rust or Go).</li>
+        <li><strong>POSIX proficiency:</strong> Master files, sockets, signals, <code>fork/exec</code>, <code>poll/epoll</code>, and process control.</li>
+        <li><strong>Build & toolchain:</strong> Make, pkg-config, static vs dynamic linking, symbol visibility, and debugging info.</li>
+        <li><strong>Observability:</strong> Logging design, metrics, tracing; design APIs that expose queue depth, latencies, and error surfaces.</li>
+        <li><strong>Linux specifics:</strong> Namespaces/cgroups, capabilities, seccomp, <code>/proc</code>/<code>/sys</code>, systemd.</li>
+      </ul>
+
+      <h3 id="10-4-2-3090">10.4.2 A 30–60–90 Day Plan</h3>
+      <p><strong>Days 1–30 (Foundations).</strong> Reimplement small Unix utilities (<code>wc</code>, <code>tail -f</code>), write a toy shell that supports pipes and redirection, and solve two classic concurrency problems in C using pthreads.</p>
+      <p><strong>Days 31–60 (Systems).</strong> Build a key–value store with a write-ahead log and background compaction; add a thread pool and epoll-based network server; benchmark with <code>wrk</code> or <code>ab</code>.</p>
+      <p><strong>Days 61–90 (Performance & safety).</strong> Add profiling (perf, flame graphs); port a component to Rust to learn ownership; add seccomp and capabilities to the server process; write a postmortem for one induced failure.</p>
+
+      <h3 id="10-4-3-projects">10.4.3 Project Ideas</h3>
+      <ul>
+        <li>A <strong>memory allocator</strong> with free lists and a simple <code>mmap</code> arena; compare fragmentation across workloads.</li>
+        <li>An <strong>ext2 reader</strong> that lists directories and extracts files; great for on-disk structures.</li>
+        <li>A <strong>network proxy</strong> (TCP) with timeouts, backpressure, and graceful shutdown; measure p50/p99 latency.</li>
+        <li>A <strong>userspace filesystem</strong> with FUSE; evaluate throughput and CPU with large files vs many small files.</li>
+      </ul>
+      <p><em>Takeaway:</em> Pick projects that make OS internals visible and measurable; write down hypotheses and look for surprises.</p>
+    </section>
+
+    <section class="section" id="10-extended">
+      <h2>10.5 Extended Learning</h2>
+      <p><strong>Why it matters:</strong> Depth and breadth reinforce each other. A taste of adjacent topics helps you spot connections and choose a specialization.</p>
+      <ul>
+        <li><strong>Kernel exploration:</strong> Build a VM with a distro kernel; learn to apply and test a small out-of-tree module; experiment with scheduler or memory tunables.</li>
+        <li><strong>Virtualization:</strong> QEMU/KVM basics; see how virtual devices and paravirtualized drivers (virtio) reduce overhead.</li>
+        <li><strong>Containers:</strong> Namespaces (pid, net, mnt, uts), cgroups (v2); understand what containers <em>are not</em> (not VMs, not a security boundary by default).</li>
+        <li><strong>eBPF:</strong> Dynamic, safe kernel instrumentation; write a tiny <code>bpftrace</code> script to observe syscalls.</li>
+        <li><strong>Distributed systems:</strong> Faults and time are central; connect OS scheduling and I/O to tail latency and SLOs.</li>
+      </ul>
+      <p><em>Analogy.</em> Think of OS skills as the grammar of computing. Virtualization and distributed systems are dialects that reuse the same grammar with new idioms.</p>
+      <p><em>Takeaway:</em> Keep a playground VM for experiments; isolate risky changes; script everything so you can share and repeat.</p>
+    </section>
+
+    <section class="section" id="10-resources">
+      <h2>Resources</h2>
+      <ul class="resource-list">
+        <li class="item"><span>Michael Kerrisk — <em>The Linux Programming Interface</em></span><span class="meta">Deep coverage of POSIX/Linux APIs; bridges theory to practice. (Paid)</span></li>
+        <li class="item"><span>W. Richard Stevens — <em>Advanced Programming in the UNIX Environment</em></span><span class="meta">Classic guide to Unix programming patterns and pitfalls. (Paid)</span></li>
+        <li class="item"><span>Arpaci-Dusseau — <em>Operating Systems: Three Easy Pieces</em></span><span class="meta">Free, comprehensive text with labs that match this book’s flow. (Free)</span></li>
+        <li class="item"><span>Brendan Gregg — <em>Systems Performance</em></span><span class="meta">Methodologies and tools for profiling CPU, memory, I/O, and networks. (Paid)</span></li>
+        <li class="item"><span>Julia Evans — Zines on Linux tools</span><span class="meta">Approachable intros to <code>strace</code>, <code>tcpdump</code>, <code>perf</code>, <code>gdb</code>. (Paid/Optional)</span></li>
+      </ul>
+    </section>
+
+    <section class="section" id="10-recap-next">
+      <h2>Recap & Next Steps</h2>
+      <ul>
+        <li><strong>Recap:</strong> Pitfalls cluster around memory misunderstandings, unsafe I/O patterns, race conditions, and environment drift—solve them with checklists and discipline.</li>
+        <li><strong>Recap:</strong> Debugging is an evidence-first workflow: reproduce, observe, hypothesize, test, and apply minimal, measured changes.</li>
+        <li><strong>Recap:</strong> Profiling distinguishes CPU from I/O and locks; start broad, then narrow with the right tools.</li>
+        <li><strong>Next:</strong> Head to the <a href="chapters/appendix.html">Appendix</a> for a consolidated pitfalls checklist, review questions, and a progression map with links to intermediate resources, then the <a href="chapters/glossary.html">Glossary</a> for concise definitions you can reference while coding.</li>
+      </ul>
+    </section>
+
+    <nav class="next-prev">
+      <a class="prev" href="chapters/ch09.html" rel="prev">← Prev: Chapter 09 — Capstone: Mini OS Simulation</a>
+      <a class="next" href="chapters/appendix.html" rel="next">Next → Appendix — Pitfalls, Review & Progression</a>
+    </nav>
+
+    <!-- CHECKLIST (maintainers) -->
+    <!--
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager prev→ch09, next→appendix
+    - [x] Order: Hero → Numbered Sections → Resources → Recap
+    - [x] ≥1,800 words of prose across sections; headings H1→H2→H3; IDs prefixed 10.*
+    - [x] No external images used; Image Link Audit not required for this chapter
+    - [x] Head/meta complete; no TODOs
+    -->
+  </main>
+
+  <footer class="site-footer container">
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
+  </footer>
+</body>
+</html>

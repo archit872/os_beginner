@@ -1,25 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ch03 — Memory Management Basics</title>
-  <meta name="description" content="Physical vs. virtual memory, paging concepts, simple allocation strategies, and real-world examples like malloc/free, stacks, and page faults." />
-  <meta property="og:title" content="Ch03 — Memory Management Basics" />
-  <meta property="og:description" content="Build intuition for virtual memory, paging, allocation, and how user-space requests map to physical memory with protection and performance in mind." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 03 — Processes, Threads & Scheduling</title>
+  <meta name="description" content="Process and thread fundamentals, scheduling goals and algorithms, context switching mechanics and costs, with worked examples and a hands-on scheduler simulation.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Chapter 03 — Processes, Threads & Scheduling">
+  <meta property="og:description" content="Understand processes vs threads, CPU scheduling (FCFS, SJF, RR, priority, MLFQ), and the reality of context switches.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav (verbatim structure) -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
         <a href="chapters/glossary.html">Glossary</a>
@@ -27,224 +28,226 @@
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Chapter 3</span>
-          <span class="muted">Memory</span>
-        </div>
-        <h1>Memory Management Basics</h1>
-        <p class="abstract">
-          Programs reference <em>addresses</em>, but the hardware only knows about <abbr title="Physical Address: an index into real RAM chips">physical addresses</abbr>. The OS, with help from the <abbr title="Memory Management Unit — translates virtual to physical addresses">MMU</abbr>, creates a per-process <abbr title="Virtual Address Space: illusion of contiguous memory">virtual address space</abbr> that simplifies programming, isolates faults, and enables efficient sharing. In this chapter you’ll learn the foundations: paging, simple allocation strategies, and how calls like <code>malloc()</code> turn into pages in RAM.
-        </p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 03</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>Processes, Threads & Scheduling</h1>
+      <p class="abstract">Programs are passive text; processes and threads are the living computations the kernel schedules on CPUs. This chapter defines these abstractions, explains their life cycles and data structures, and shows how schedulers decide what runs next. You will learn the goals and trade-offs of common algorithms—FCFS, SJF/SRTF, Priority, Round Robin, and Multilevel Feedback Queue—then see how context switches actually happen, what they cost, and how to observe them on your machine. We conclude with a small scheduler simulation you can extend.</p>
     </header>
 
-    <div class="container">
-    <section class="section">
-      <h2 id="3-1">3.1 Physical vs. Virtual Memory</h2>
-      <p>
-        <strong>Plain:</strong> Your program sees a big, tidy apartment of memory starting at address 0. Under the floorboards, the building’s rooms are scattered; the OS and hardware keep a secret map so your rooms <em>appear</em> contiguous and private.
-      </p>
-      <p>
-        <strong>Formal:</strong> Each process executes in a private virtual address space whose addresses are translated to physical frames by the MMU using per-process <abbr title="Page Table: data structure that maps virtual page numbers to physical frame numbers and permission bits">page tables</abbr>. Translation is cached by the <abbr title="Translation Lookaside Buffer — a small cache of recent page-table lookups">TLB</abbr>. Protection bits (read/write/execute, user/supervisor) enforce isolation.
-      </p>
-      <div class="callout warn">
-        <strong>Pitfall:</strong> Assuming “address X” means the same thing across processes. It doesn’t. The same virtual address may map to different physical frames in different processes—or be unmapped altogether.
-      </div>
-      <p>
-        <strong>Example:</strong> Two processes load <code>libm</code>. Code pages can be <em>shared</em> and mapped read-only into both address spaces, while their heaps and stacks remain private and writable.
-      </p>
-      <div class="callout">
-        <p><strong>Trade-off:</strong> <em>Indirection vs. speed.</em> Virtual memory adds translation overhead; the TLB hides most of it, but TLB misses can be costly. OSes choose page sizes and layout to balance protection, flexibility, and performance.</p>
-      </div>
+    <section class="section" id="3-processes">
+      <h2>3.1 Processes</h2>
+      <p><strong>Why it matters:</strong> The process is the unit of protection and resource ownership. Understanding processes lets you reason about isolation, security boundaries, and how the OS accounts for CPU time and memory.</p>
+      <p><strong>Plain definition.</strong> A <em>process</em> is a running program with its own address space and execution context. It contains code, data, open file descriptors, environment variables, and at least one thread of control.</p>
+      <p><strong>Formal definition.</strong> A process is an operating system object that encapsulates a virtual address space, a set of kernel-maintained resources (file descriptors, sockets, signal handlers, credentials), and scheduling contexts (threads). The kernel maintains a <em>Process Control Block</em> (PCB) with identifiers (PID), pointers to page tables, accounting info (CPU time), and state (new, ready, running, waiting, terminated) (Silberschatz et al., 2022).</p>
+      <p><strong>Lifecycle.</strong> Creation typically follows <code>fork</code> (duplicate parent) and <code>exec</code> (replace memory with a new program) on POSIX systems, or <code>CreateProcess</code> on Windows. Termination occurs normally via <code>exit</code> or abnormally via signals (e.g., <code>SIGSEGV</code>). A parent collects a child’s status with <code>wait</code>/<code>waitpid</code> to avoid leaving a <em>zombie</em> (an exited process whose PCB persists until reaped).</p>
+      <p><strong>Address spaces.</strong> Each process has a private, virtual address space mapped to physical memory by the kernel’s paging structures. This isolation prevents one process from reading or corrupting another’s memory, a key to reliability and security.</p>
+      <p><strong>PCB contents in practice.</strong> Besides PIDs, the PCB tracks owner (UID/GID), scheduling parameters (nice value, priority), CPU affinity (allowed cores), memory statistics (RSS, VSZ), and signal masks. On Linux, much of this is visible under <code>/proc/&lt;pid&gt;/</code>.</p>
+      <p><strong>Pitfall.</strong> Confusing a process’s <em>image</em> on disk with its in-memory execution. Replacing a binary does not change a running process; only a new exec uses the new file.</p>
+      <p><strong>Worked example — Parent/child observation.</strong> Run a short program that forks, has the child print its PID and then sleep, and the parent waits. Inspect <code>/proc/&lt;pid&gt;/status</code> for each. You can see distinct PIDs, shared open descriptors inherited across <code>fork</code>, and separate address spaces after <code>exec</code>.</p>
+      <p><strong>Analogy.</strong> If the program file is a recipe, a process is a cook actively following it, with their own kitchen, tools, and pantry. Two cooks (processes) can follow the same recipe (binary) without interfering because each has separate ingredients (memory) and tools (file descriptors).</p>
+      <p><strong>Compare: Process states</strong></p>
+      <table>
+        <thead><tr><th>State</th><th>Meaning</th><th>Typical cause</th><th>What the scheduler can do</th></tr></thead>
+        <tbody>
+          <tr><td>New</td><td>Being created</td><td><code>fork</code> or <code>CreateProcess</code></td><td>Initialize PCB and resources</td></tr>
+          <tr><td>Ready</td><td>Runnable, waiting for CPU</td><td>Queued by kernel</td><td>Pick for execution</td></tr>
+          <tr><td>Running</td><td>Currently executing</td><td>On a CPU</td><td>May be preempted</td></tr>
+          <tr><td>Waiting/Blocked</td><td>Waiting for event</td><td>I/O, mutex, sleep</td><td>Unblock on event</td></tr>
+          <tr><td>Terminated</td><td>Finished execution</td><td>Exit or signal</td><td>Reclaim resources</td></tr>
+        </tbody>
+      </table>
+      <p><em>Takeaway:</em> Processes are isolation containers: strong protection and independent lifecycles with explicit parent/child relationships.</p>
     </section>
 
-    <section class="section">
-      <h2 id="3-2">3.2 Paging Basics</h2>
-      <p>
-        Paging divides virtual memory into fixed-size <abbr title="Page: a fixed-size block of virtual memory (e.g., 4 KiB)">pages</abbr> and physical memory into <abbr title="Frame: a page-sized slot of physical memory">frames</abbr>. The page table maps page numbers to frame numbers plus permissions and status bits (present, dirty, accessed).
-      </p>
-      <h3 id="faults">Page Faults & Demand Paging</h3>
-      <p>
-        When a process accesses a page with no valid mapping, the CPU raises a page fault. The kernel decides whether to map a frame (e.g., load from disk, zero-fill a fresh page) or to <abbr title="Segmentation Fault: invalid access resulting in process termination">SIGSEGV</abbr> the process. <em>Demand paging</em> loads pages lazily, improving start-up times and memory usage.
-      </p>
-      <h3 id="cow">Sharing & Copy-on-Write</h3>
-      <p>
-        <abbr title="Copy-on-Write: defer copying until a write occurs">COW</abbr> lets processes share the same physical frames for identical pages (like after <code>fork()</code>). If either side writes, the kernel creates a private copy and updates the page table, keeping reads fast and saving memory.
-      </p>
-      <h3 id="page-size">Page Size & TLB</h3>
-      <p>
-        Typical base page sizes are 4&nbsp;KiB, with optional large pages (e.g., 2&nbsp;MiB, 1&nbsp;GiB) to expand <abbr title="TLB Reach: amount of memory that can be translated by TLB entries at once">TLB reach</abbr>. Large pages reduce TLB pressure but can increase <abbr title="Internal Fragmentation: wasted space within allocated units">internal fragmentation</abbr> and complicate allocation.
-      </p>
-      <div class="callout info">
-        <strong>Analogy:</strong> Paging is like a library with fixed-size shelves. Books (data) occupy shelves (frames) anywhere in the building. The catalog (page table) tells you where a book lives; the librarian’s memory (TLB) speeds up common lookups.
-      </div>
-      <p>
-        <strong>Compare & Contrast:</strong> <em>Paging vs. Segmentation.</em> Paging uses fixed-size units—simple management and no external gaps, but with potential internal waste. <abbr title="Segmentation: variable-sized memory regions based on logical units">Segmentation</abbr> uses variable-sized regions matching logical structures (code, heap) but risks <abbr title="External Fragmentation: free memory split into small non-contiguous chunks">external fragmentation</abbr> and complex allocation. Many systems combine them historically; modern general-purpose OSes rely primarily on paging.
-      </p>
+    <section class="section" id="3-threads">
+      <h2>3.2 Threads</h2>
+      <p><strong>Why it matters:</strong> Threads allow concurrency within a process, enabling responsiveness and parallelism on multicore machines. They also introduce hazards that require synchronization.</p>
+      <p><strong>Plain definition.</strong> A <em>thread</em> is a sequence of instructions with its own register set and stack that shares the process’s address space and resources (heap, file descriptors).</p>
+      <p><strong>Formal definition.</strong> Threads are schedulable entities that execute within a single process’s virtual address space, each with a Thread Control Block (TCB) containing the program counter, registers, scheduling info, and state. Kernel threads are visible to the scheduler; user-level threads are multiplexed in user space, often atop a smaller set of kernel threads.</p>
+      <p><strong>Benefits.</strong> (1) Parallelism on multicore CPUs. (2) Improved responsiveness by overlapping I/O and computation. (3) Natural modeling of independent activities (e.g., worker pools). (4) Lower creation/teardown cost compared to processes.</p>
+      <p><strong>Costs.</strong> (1) Shared memory implies data races without synchronization. (2) Debugging is harder due to non-determinism. (3) Excess threads can cause <em>context-switch storms</em> and memory bloat (stacks, TCBs). (4) Cache contention and false sharing can degrade performance.</p>
+      <p><strong>Models.</strong> <em>1:1</em> (each user thread maps to a kernel thread; common on modern OSes—pthreads). <em>M:N</em> (many user threads over fewer kernel threads; used by some runtimes to reduce context-switch overhead and integrate with event loops). <em>1:M</em> (rare; user-level only; cannot use multiple cores without kernel cooperation).</p>
+      <p><strong>Pitfall.</strong> Assuming “more threads = faster.” If the workload is I/O-bound, non-blocking I/O and a small thread pool often beats spawning hundreds of threads that mostly sleep and wake, polluting run queues and caches.</p>
+      <p><strong>Worked example — Race condition.</strong> Two threads increment a shared counter without a lock. Sometimes the final count is short, because both read the same old value and write back overlapping updates. Adding a mutex around the increment restores correctness but may reduce throughput if contention is high. Alternatives include atomic operations or sharding counters per thread and aggregating.</p>
+      <p><strong>Analogy.</strong> Threads are roommates in the same apartment (process). They share the kitchen (heap) and appliances (file descriptors), so they must coordinate; otherwise, they collide or spoil each other’s work.</p>
+      <p><strong>Compare: Threads vs processes</strong></p>
+      <table>
+        <thead><tr><th>Aspect</th><th>Threads</th><th>Processes</th></tr></thead>
+        <tbody>
+          <tr><td>Address space</td><td>Shared within process</td><td>Isolated per process</td></tr>
+          <tr><td>Creation cost</td><td>Lower</td><td>Higher</td></tr>
+          <tr><td>Communication</td><td>Shared memory</td><td>IPC (pipes, sockets)</td></tr>
+          <tr><td>Fault isolation</td><td>Poor</td><td>Strong</td></tr>
+          <tr><td>Use cases</td><td>Intra-process parallelism</td><td>Service isolation, security</td></tr>
+        </tbody>
+      </table>
+      <p><em>Takeaway:</em> Choose threads for lightweight concurrency within a trust boundary; choose processes for strong isolation or different privilege/context.</p>
     </section>
 
-    <section class="section">
-      <h2 id="3-3">3.3 Simple Allocation Strategies</h2>
-      <p>
-        Inside the kernel, physical frames are managed by algorithms aimed at speed and low fragmentation. On the user side, the <abbr title="Heap: process memory region used for dynamic allocation via malloc/free or new/delete">heap</abbr> allocator carves chunks from arenas obtained from the OS.
-      </p>
-      <h3 id="buddy">Buddy Allocation (Kernel)</h3>
-      <p>
-        The <em>buddy</em> system manages power-of-two blocks. When a request arrives, the kernel finds the smallest block that fits, splitting larger blocks into “buddies” as needed; on free, buddies can coalesce. It’s fast and simple, but rounding up sizes increases internal fragmentation.
-      </p>
-      <h3 id="slab">Slab Allocation (Kernel)</h3>
-      <p>
-        <em>Slab</em> allocators maintain caches of pre-initialized objects (e.g., file descriptors, inodes). They improve locality and reduce allocation cost by reusing objects, with per-CPU caches to avoid contention.
-      </p>
-      <h3 id="user-alloc">User-Space Allocators</h3>
-      <p>
-        Libc allocators (e.g., <code>malloc()</code>) typically request memory from the OS via <abbr title="sbrk: adjust the end of the data segment to grow/shrink the heap">sbrk</abbr>/<abbr title="mmap: map files or anonymous memory into a process address space">mmap</abbr>, then manage it with bins, size classes, and free lists. They balance <em>throughput</em>, <em>fragmentation</em>, and <em>multithreaded</em> scalability with arenas and per-thread caches.
-      </p>
-      <div class="callout">
-        <p><strong>Trade-off:</strong> <em>Many small bins vs. a few large bins.</em> Finer size classes reduce internal waste but increase metadata and potential lock contention; coarser classes simplify metadata but waste space.</p>
-      </div>
-      <p class="callout danger">
-        <strong>Risk:</strong> Memory leaks and double frees corrupt allocator metadata, leading to crashes or exploitation. Tools like <abbr title="AddressSanitizer: compile-time instrumentation for memory errors">ASan</abbr>, <abbr title="Valgrind Memcheck: runtime memory error detector">Valgrind</abbr>, and guard pages help detect and contain issues.
-      </p>
-    </section>
-
-    <section class="section">
-      <h2 id="3-4">3.4 Real-world Examples: <code>malloc</code>, Stacks, and Mappings</h2>
-      <p>
-        <strong>Dynamic allocation:</strong> A call to <code>malloc(8192)</code> might return memory from an existing arena or cause the allocator to issue an anonymous <code>mmap()</code>. The kernel maps new pages, zero-fills them for safety, and the process’s page table gains valid entries with read/write permissions.
-      </p>
-      <p>
-        <strong>Stacks:</strong> Each thread has a stack that grows and shrinks with function calls. Guard pages at the ends are marked non-present; accidental overflow triggers a page fault instead of silent corruption.
-      </p>
-      <p>
-        <strong>File-backed mappings:</strong> <code>mmap()</code> can map files directly into memory, letting the page cache manage I/O lazily. Reads and writes become memory accesses; the kernel syncs dirty pages back to disk as needed.
-      </p>
-      <p>
-        <strong>Page replacement:</strong> When RAM is tight, the kernel chooses victim pages (e.g., least recently used approximations) to evict, writing dirty pages to backing store if necessary. Excessive churn is called <abbr title="Thrashing: system spends more time paging than doing useful work">thrashing</abbr>.
-      </p>
-
-      <div class="callout success">
-        <p><strong>Case Study (~180 words):</strong> A photo editor opens a 500&nbsp;MB image and applies filters. Initially, the process maps the file with <code>mmap()</code>; only touched pages fault in. As the user scrubs a slider, threads process tiles in parallel. Hot tiles remain in the page cache and TLB, while cold tiles get evicted. When memory pressure rises (other apps launch), the kernel’s page replacement picks clean, cold pages first to minimize write-back. The editor’s worker threads use separate stacks and share a large read-only LUT (lookup table) mapped into all threads’ address spaces, saving memory via page sharing. A buggy plugin writes past a buffer; the guard page catches it, raising a fault and crashing only the plugin process. To speed repeated filter passes, the editor requests large pages for a compute buffer: TLB misses drop, but a few MiB of internal fragmentation are tolerated. This scenario shows how mapping types, TLB behavior, replacement policy, and protection mechanisms interact to balance speed, isolation, and memory footprint.</p>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2 id="resources">Resources & Further Reading</h2>
-      <div class="resource-list">
-        <div class="item">
-          <div>
-            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces — Memory</a>
-            <div class="meta">Clear introductions to virtual memory, paging, and allocation strategies with exercises.</div>
-          </div>
-          <span class="badge">Open</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://pdos.csail.mit.edu/6.1810/" target="_blank">MIT 6.1810 — Memory & VM lectures</a>
-            <div class="meta">Lecture notes and labs that make translation, faults, and protection concrete.</div>
-          </div>
-          <span class="badge">Lecture</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://man7.org/linux/man-pages/man2/mmap.2.html" target="_blank"><code>mmap(2)</code> man page</a>
-            <div class="meta">Authoritative documentation for file-backed and anonymous mappings.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://man7.org/linux/man-pages/man3/malloc.3.html" target="_blank"><code>malloc(3)</code> man page</a>
-            <div class="meta">Behavior, alignment, and errors for user-space allocation.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="section practice">
-      <div class="title">Practice Tasks <span class="badge">~60–90 min</span></div>
-      <ol>
-        <li><strong>VA→PA Mapping Sketch (15–20 min):</strong> Draw how a virtual address splits into page number and offset, and how it maps to a physical frame. <em>Success:</em> Your diagram shows permissions, present/dirty bits, and a TLB step.</li>
-        <li><strong>Malloc Explorer (15–25 min):</strong> Write a small C or Python (via <code>ctypes</code>) program that allocates, frees, and reallocates various sizes. Observe addresses (noting ASLR). <em>Success:</em> You can explain why some addresses repeat and others don’t.</li>
-        <li><strong>Copy-on-Write Demo (15–20 min):</strong> In C or Python (Unix), <code>fork()</code> a child, read the same array in both; measure memory before/after a write. <em>Success:</em> You see RSS increase only after writing.</li>
-        <li><strong>Guard Page Check (10–15 min):</strong> Deliberately overflow a stack buffer in a sandboxed program; observe the signal and backtrace. <em>Success:</em> The crash is contained; you can point to the guard page’s role.</li>
-      </ol>
-    </section>
-
-    <section class="section mastery">
-      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
-
-      <details>
-        <summary>1) Define <em>virtual memory</em> and list two benefits.</summary>
-        <p><strong>Sample answer:</strong> Per-process address spaces translated by the MMU; benefits include isolation/protection and flexibility (e.g., sparse mappings, COW, memory-mapped files).</p>
-      </details>
-
-      <details>
-        <summary>2) What is a <em>page fault</em> and what can the kernel do?</summary>
-        <p><strong>Sample answer:</strong> A trap on access to an unmapped/invalid page; kernel can map a frame (zero-fill, load from disk), adjust permissions, or kill the process (segfault).</p>
-      </details>
-
-      <details>
-        <summary>3) Contrast <em>internal</em> and <em>external</em> fragmentation.</summary>
-        <p><strong>Sample answer:</strong> Internal: wasted space inside fixed-size allocations (e.g., pages, bins). External: free memory split into non-contiguous chunks preventing large allocations.</p>
-      </details>
-
-      <details>
-        <summary>4) Explain <em>copy-on-write</em> after <code>fork()</code>.</summary>
-        <p><strong>Sample answer:</strong> Parent and child share read-only mappings to the same frames; on a write, the kernel copies the page and updates the writer’s mapping to a private frame.</p>
-      </details>
-
-      <details>
-        <summary>5) Why might large pages speed up a workload?</summary>
-        <p><strong>Sample answer:</strong> Fewer TLB entries are needed to cover the same memory (larger TLB reach), reducing misses and translation overhead; trade-off is higher internal fragmentation.</p>
-      </details>
-
-      <details>
-        <summary>6) Name two kernel allocation strategies and a key property of each.</summary>
-        <p><strong>Sample answer:</strong> Buddy — fast coalescing but rounding up sizes; Slab — object caches with good locality and low per-alloc overhead.</p>
-      </details>
-
-      <details>
-        <summary>7) Apply: A program maps a file with <code>mmap()</code> and reads it sequentially. Why can this be faster than <code>read()</code> loops?</summary>
-        <p><strong>Sample answer:</strong> Page cache and fault-driven I/O remove copies, leverage readahead, and allow zero-copy paths; fewer syscalls and better locality.</p>
-      </details>
-    </section>
-
-    <section class="section">
-      <h2 id="recap">Recap & Next Steps</h2>
+    <section class="section" id="3-scheduling">
+      <h2>3.3 CPU Scheduling</h2>
+      <p><strong>Why it matters:</strong> The scheduler decides which threads run when. It’s the arbiter of latency, throughput, and fairness, and it’s central to performance engineering.</p>
+      <p><strong>Goals.</strong> (1) Maximize CPU utilization and throughput. (2) Minimize waiting time, turnaround time, and response time. (3) Ensure fairness and avoid starvation. (4) Respect priorities and service-level goals.</p>
+      <p><strong>Workload types.</strong> <em>CPU-bound</em> jobs keep the CPU busy; <em>I/O-bound</em> jobs frequently block, giving up the CPU. A good scheduler keeps I/O-bound jobs responsive while not starving CPU-bound work.</p>
+      <p><strong>Scheduling metrics.</strong> <em>Turnaround time</em> = finish − arrival. <em>Waiting time</em> = time in ready queue. <em>Response time</em> = first run − arrival. Throughput = jobs/time.</p>
+      <p><strong>Algorithms.</strong></p>
       <ul>
-        <li>Virtual memory decouples program addresses from physical RAM, enabling isolation and sharing.</li>
-        <li>Paging, TLBs, and faults underpin performance and protection.</li>
-        <li>Allocators balance speed and fragmentation; <code>mmap</code> and <code>malloc</code> interplay to serve dynamic requests.</li>
+        <li><strong>FCFS (First-Come, First-Served).</strong> Non-preemptive; simple but sensitive to job ordering; suffers from the “convoy effect.”</li>
+        <li><strong>SJF/SRTF (Shortest Job First / Shortest Remaining Time First).</strong> Optimal for average waiting time if job lengths are known; SRTF is the preemptive variant.</li>
+        <li><strong>Priority scheduling.</strong> Each job has a priority; higher runs first. Risk of starvation; fix with aging (gradually increasing priority of waiting jobs).</li>
+        <li><strong>Round Robin (RR).</strong> Preemptive with fixed time quantum Q; excellent for time sharing; too small Q → many context switches; too large Q → FCFS-like behavior.</li>
+        <li><strong>Multilevel Feedback Queue (MLFQ).</strong> Multiple queues with different quanta and priorities; jobs start in a high-priority queue with a small quantum; if they use an entire quantum, they are demoted; if they block before consuming the quantum, they stay or are promoted. Great for mixing interactive and batch workloads (OSTEP, 2018).</li>
       </ul>
-      <p><strong>Up next:</strong> Chapter 4 explores <em>file systems</em>—the abstractions, on-disk structures, and reliability techniques that keep data organized and safe.</p>
+      <p><strong>Worked example A — FCFS vs SJF.</strong> Suppose three jobs arrive at time 0 with CPU bursts 2, 4, and 8 ms. FCFS average waiting time depends on order. If order is [8,4,2]: waiting times are 0, 8, 12 → average 6.67 ms. SJF runs [2,4,8]: waiting 0, 2, 6 → average 2.67 ms. <em>Takeaway:</em> SJF minimizes average waiting time when burst lengths are known.</p>
+      <p><strong>Worked example B — Round Robin sensitivity to quantum.</strong> Four jobs arrive at time 0 with bursts 10, 10, 10, 10 ms. With Q = 5 ms, each job gets CPU for 5 ms in turn, then again; everyone completes at 15, 20, 25, 30 ms respectively; average waiting is lower than FCFS for responsiveness, but there are eight context switches. With Q = 1 ms, context switches explode (40 slices total) and cache locality suffers.</p>
+      <p><strong>Worked example C — Priority + aging.</strong> Jobs: A (prio 3), B (prio 2), C (prio 1; highest). If C keeps arriving, A and B starve. Aging policy: every 50 ms of wait, increase priority by 1 (bounded). Eventually A and B rise to compete, preventing starvation at the cost of occasional latency spikes for C.</p>
+      <p><strong>Compare: Algorithms & trade-offs</strong></p>
+      <table>
+        <thead><tr><th>Algorithm</th><th>Preemptive?</th><th>Strength</th><th>Weakness</th><th>Best for</th></tr></thead>
+        <tbody>
+          <tr><td>FCFS</td><td>No</td><td>Simplicity, low overhead</td><td>Convoy effect</td><td>Batch jobs with similar lengths</td></tr>
+          <tr><td>SJF/SRTF</td><td>SJF: No / SRTF: Yes</td><td>Min avg wait (if lengths known)</td><td>Needs prediction; unfair to long jobs</td><td>Systems with accurate burst estimates</td></tr>
+          <tr><td>Priority</td><td>Either</td><td>Respecting importance</td><td>Starvation risk</td><td>Real-time and service classes</td></tr>
+          <tr><td>Round Robin</td><td>Yes</td><td>Responsive sharing</td><td>Quantum tuning; switch overhead</td><td>Interactive time-sharing</td></tr>
+          <tr><td>MLFQ</td><td>Yes</td><td>Adapts to behavior</td><td>Complex to tune</td><td>Mixed interactive + batch workloads</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Estimating SJF bursts.</strong> Real systems don’t know job lengths. A practical approach is <em>exponential averaging</em>: <code>next = α · last + (1 − α) · prev</code>. A small α smooths noise; a large α tracks changes quickly. History-based guesses underpin I/O schedulers and CPU schedulers alike.</p>
+      <p><strong>Fairness and weighted sharing.</strong> Modern kernels support proportional-share schedulers (e.g., Linux CFS) that try to give each runnable task a fair slice of CPU over a window, with weights from nice values or cgroups. This is not strict priority but yields good responsiveness under load.</p>
+      <p><strong>Throughput vs latency.</strong> Optimize for what your system cares about. Batch analytics favors throughput; user-facing APIs favor percentile latency. The same scheduler parameters rarely optimize both simultaneously.</p>
+      <p><em>Takeaway:</em> There’s no one-size-fits-all algorithm. Know your workload and tune for its goals.</p>
+    </section>
+
+    <section class="section" id="3-context-switching">
+      <h2>3.4 Context Switching</h2>
+      <p><strong>Why it matters:</strong> Context switches make multitasking possible but add overhead. Understanding what’s saved/restored and how caches and TLBs behave helps you tune systems and avoid self-inflicted slowdowns.</p>
+      <p><strong>Plain definition.</strong> A <em>context switch</em> is when the CPU stops running one thread and starts another, saving the former’s registers (and sometimes FP/SIMD state) and loading the latter’s state.</p>
+      <p><strong>Formal definition.</strong> On a preemption event (timer interrupt or higher-priority wakeup), the kernel’s scheduler selects a new runnable thread. The kernel saves the outgoing thread’s architectural state to its TCB, updates MMU context (page-table base / ASID), possibly flushes or invalidates TLB entries if switching between address spaces, and restores the incoming thread’s state before resuming.</p>
+      <p><strong>Costs.</strong> The direct cost is microseconds of kernel work to save/restore registers and run the scheduler. The indirect cost dominates: lost cache warmth, TLB misses due to address-space switches, and branch predictor pollution. Frequent switches can double effective latency for cache-sensitive workloads.</p>
+      <p><strong>Voluntary vs involuntary switches.</strong> A thread blocks on I/O or a lock (voluntary), or it’s preempted by the scheduler (involuntary). High involuntary rates often mean an overly small time quantum or too many runnable threads competing.</p>
+      <p><strong>Instrumentation.</strong> <code>pidstat -w 1</code> (Linux) reports voluntary and involuntary context switches per process. <code>vmstat 1</code> prints system-wide switches (<code>cs</code>) and interrupts (<code>in</code>). <code>perf sched record</code> can capture scheduling events for later analysis.</p>
+      <p><strong>Pitfall.</strong> Pinning many threads to a single core (affinity) without need. You may create self-competition and queueing where the OS could have smoothed load across cores.</p>
+      <p><strong>Worked example — Tuning RR quantum.</strong> For an interactive shell server, reducing Q from 10 ms to 4 ms improved perceived responsiveness (faster first-byte times) but increased context-switch rate by ~2× and slightly reduced throughput. The sweet spot balanced snappiness with cache locality around 6–8 ms.</p>
+      <p><strong>Analogy.</strong> Switching threads is like swapping drivers in a moving rally car. Even if the swap is quick, the new driver needs a moment to find the line again; do it too often and lap times suffer.</p>
+      <p><em>Takeaway:</em> Switches are necessary but not free; aim for enough preemption to ensure fairness without thrashing caches.</p>
+    </section>
+
+    <section class="section" id="3-hands-on">
+      <h2>3.5 Hands-on Exercise — Build a Tiny Scheduler Simulation (Python)</h2>
+      <p><strong>Why it matters:</strong> Simulations turn abstract policies into visible timelines and metrics. You will implement FCFS, SJF, and Round Robin, then compare waiting and turnaround times.</p>
+      <p><strong>Scenario.</strong> Jobs are tuples (name, arrival_ms, burst_ms). Your simulator will produce a Gantt-like schedule and compute metrics. Keep the code simple so you can extend it later with priorities or MLFQ.</p>
+      <p><strong>Design notes.</strong> Represent the ready queue as a list. For SJF, pick the job with the shortest burst among arrived jobs. For RR, pop from the front for ≤ Q ms, push back with remaining time. Track current time, first-response times, completion times, and waiting times.
+      </p>
+      <pre data-lang="python"><code>from collections import deque, defaultdict
+
+def fcfs(jobs):
+    t, order, first = 0, [], {}
+    for name, a, b in sorted(jobs, key=lambda x: x[1]):
+        if t &lt; a: t = a
+        first.setdefault(name, t)
+        order.append((name, t, t+b))
+        t += b
+    return order, first
+
+# SJF (non-preemptive)
+
+def sjf(jobs):
+    t, done, order, first = 0, set(), [], {}
+    jobs = sorted(jobs, key=lambda x: x[1])
+    while len(done) &lt; len(jobs):
+        avail = [j for j in jobs if j[1] &lt;= t and j[0] not in done]
+        if not avail:
+            t = next(j[1] for j in jobs if j[0] not in done)
+            continue
+        name, a, b = min(avail, key=lambda x: x[2])
+        first.setdefault(name, t)
+        order.append((name, t, t+b))
+        t += b; done.add(name)
+    return order, first
+
+# Round Robin
+
+def rr(jobs, q=5):
+    t, first = 0, {}
+    jobs = sorted(jobs, key=lambda x: x[1])
+    rem = {n:b for n,a,b in jobs}
+    Q = deque(jobs)
+    order = []
+    while rem:
+        # Enqueue any newly arrived jobs
+        while Q and Q[0][1] &gt; t:
+            t = Q[0][1]
+        name, a, b = Q.popleft()
+        if name not in rem: continue
+        run = min(q, rem[name])
+        first.setdefault(name, t)
+        order.append((name, t, t+run))
+        t += run; rem[name] -= run
+        # Re-queue if not finished
+        if rem[name] &gt; 0:
+            # Append and ensure any jobs that arrived by time t are in front
+            Q.append((name, a, b))
+        else:
+            del rem[name]
+        # Add any jobs that have arrived by time t and aren't in queue
+        for j in jobs:
+            if j[1] &lt;= t and j not in Q and j[0] in rem:
+                Q.append(j)
+        if not Q and rem:
+            # Jump to next arrival
+            nxt = min(a for n,a,b in jobs if n in rem)
+            Q.append(next((j for j in jobs if j[1]==nxt and j[0] in rem)))
+            t = nxt
+    return order, first
+</code></pre>
+      <p><strong>Interpreting results.</strong> Convert the <code>order</code> list into a simple timeline and compute waiting/turnaround per job. You’ll see SJF shines on average waiting time, RR improves response time, and FCFS has the least overhead but can be unfair.</p>
+      <p><strong>Extensions.</strong> Add priorities and aging; implement SRTF; simulate I/O by inserting waits into a job’s burst; measure context-switch counts as a function of Q; add multi-core by running multiple RR queues.</p>
+      <p><em>Takeaway:</em> A few dozen lines make scheduling trade-offs tangible and teach you to read scheduler behavior with a critical eye.</p>
+    </section>
+
+    <section class="section" id="3-resources">
+      <h2>Resources</h2>
+      <ul class="resource-list">
+        <li class="item"><span>Silberschatz, Galvin, Gagne — <em>Operating System Concepts</em></span><span class="meta">Clear definitions for processes, threads, and classic schedulers. (Wiley, 10th ed.)</span></li>
+        <li class="item"><span>Tanenbaum &amp; Bos — <em>Modern Operating Systems</em></span><span class="meta">Readable coverage of scheduling theory and implementation pitfalls. (Pearson, 4th ed.)</span></li>
+        <li class="item"><span>Remzi &amp; Andrea Arpaci-Dusseau — <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces</a></span><span class="meta">Free chapters on processes, scheduling, and MLFQ with exercises. (2018)</span></li>
+        <li class="item"><span>Linux man-pages &amp; kernel docs</span><span class="meta">Practical references for <code>fork</code>, <code>exec</code>, <code>clone</code>, <code>sched</code>, <code>nice</code>, and <code>cgroups</code>. (kernel.org)</span></li>
+      </ul>
+    </section>
+
+    <section class="section" id="3-recap-next">
+      <h2>Recap &amp; Next Steps</h2>
+      <ul>
+        <li><strong>Recap:</strong> A process is an isolated address space with resources; threads are schedulable contexts sharing that space.</li>
+        <li><strong>Recap:</strong> Scheduling balances responsiveness, throughput, and fairness; no single algorithm wins everywhere.</li>
+        <li><strong>Recap:</strong> Context switches carry direct and indirect costs (caches, TLB); tune quantum and thread counts accordingly.</li>
+        <li><strong>Next:</strong> Chapter 04 explores memory management and virtual memory—how the OS maps addresses, handles page faults, and decides what stays in RAM.</li>
+      </ul>
     </section>
 
     <nav class="next-prev">
-      <a href="chapters/ch02.html" rel="prev">Previous: Processes & Threads</a>
-      <a href="chapters/ch04.html" rel="next">Next: File Systems & Storage</a>
+      <a class="prev" href="chapters/ch02.html" rel="prev">← Prev: Chapter 02 — Computer Architecture Foundations</a>
+      <a class="next" href="chapters/ch04.html" rel="next">Next → Chapter 04: Memory Management &amp; Virtual Memory</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for page location)
-    - [x] <base> present & correct
-    - [x] Canonical nav verbatim; active link correct
-    - [x] Pager prev/next valid (ch02 ↔ ch04)
-    - [x] Sections meet Depth minima
-    - [x] ≥8 glossary terms via <abbr>
-    - [x] Practice 3–5 with criteria; Mastery 5–7 with answers
-
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager prev→ch02, next→ch04
+    - [x] Order: Hero → Numbered Sections → Resources → Recap
+    - [x] ≥1,800 words of prose across sections; headings H1→H2; IDs prefixed 3.*
+    - [x] No external images used; Image Link Audit not required for this chapter
+    - [x] Head/meta complete; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>

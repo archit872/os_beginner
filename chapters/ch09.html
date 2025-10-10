@@ -1,25 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ch09 — Common Pitfalls & Next Steps</title>
-  <meta name="description" content="Frequent misconceptions in operating systems, practical debugging strategies for system-level code, and a structured plan to move from beginner to intermediate OS studies." />
-  <meta property="og:title" content="Ch09 — Common Pitfalls & Next Steps" />
-  <meta property="og:description" content="Avoid common mistakes in processes, memory, files, I/O, and concurrency; learn debugging workflows and map your next 3 months of OS learning." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 09 — Capstone: Mini OS Simulation</title>
+  <meta name="description" content="Design and build a modular mini operating system simulation that integrates processes, threads, scheduling, virtual memory, filesystems, I/O, synchronization, and basic protection.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Chapter 09 — Capstone: Mini OS Simulation">
+  <meta property="og:description" content="A step-by-step blueprint to implement, test, and evaluate a small OS simulator for software engineers.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
         <a href="chapters/glossary.html">Glossary</a>
@@ -27,241 +28,282 @@
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Chapter 9</span>
-          <span class="muted">Synthesis</span>
-        </div>
-        <h1>Common Pitfalls & Next Steps</h1>
-        <p class="abstract">
-          Beginner OS learners stumble on a familiar set of issues: mixing up <abbr title="Process: resource container with its own address space">processes</abbr> and <abbr title="Thread: schedulable unit sharing its process address space">threads</abbr>, misusing <abbr title="Synchronization primitives: mutexes, semaphores, condition variables">synchronization</abbr>, assuming filenames <em>are</em> files, and expecting memory to behave like a flat, global array. This chapter catalogs pitfalls, teaches a practical debugging workflow, and outlines your path to the intermediate level.
-        </p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 09</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>Capstone — Mini OS Simulation</h1>
+      <p class="abstract">This capstone integrates everything you have learned: processes, threads, scheduling, memory management and virtual memory, filesystems, I/O, synchronization, and basic protection. You will design and implement a modular simulator that executes jobs inside a sandboxed “machine,” with pluggable schedulers, a pageable memory, a simple inode-based filesystem, and an event-driven device layer. The goal is not to build a real kernel, but to develop a faithful model of OS behavior that lets you experiment, measure, and reason like a systems engineer.</p>
     </header>
 
-    <div class="container">
-    <section class="section">
-      <h2 id="9-1">9.1 Pitfalls to Avoid</h2>
-
-      <h3 id="p-proc">Processes vs. Threads</h3>
-      <p>
-        <strong>Misconception:</strong> “Threads are just lighter processes.” <br>
-        <strong>Reality:</strong> Threads share address space and descriptors; processes isolate. <br>
-        <strong>Fix:</strong> Choose threads for in-process parallelism and low-overhead sharing; choose processes to contain faults or privilege.
-      </p>
-      <p class="callout danger"><strong>Risk:</strong> Treating threads like processes causes security and stability bugs—buffer overwrites affect <em>all</em> threads.</p>
-
-      <h3 id="p-io">I/O & Files</h3>
-      <p>
-        <strong>Misconception:</strong> A filename uniquely identifies a file forever. <br>
-        <strong>Reality:</strong> Names are directory entries; identity is the <abbr title="Inode number uniquely identifies a file within a filesystem">inode</abbr>. <br>
-        <strong>Fix:</strong> Keep open <abbr title="File Descriptor: integer handle to an open file entry">FDs</abbr> and rely on them; understand <code>unlink</code> vs. open handles.
-      </p>
-      <p class="callout warn"><strong>Pitfall:</strong> Forgetting <code>fsync()</code> or assuming buffered writes are instantly durable.</p>
-
-      <h3 id="p-mem">Memory</h3>
-      <p>
-        <strong>Misconception:</strong> “Pointers are physical addresses.” <br>
-        <strong>Reality:</strong> They’re <abbr title="Virtual Address: translated by the MMU via page tables">virtual</abbr>, subject to translation, permissions, and <abbr title="Page Fault: trap on access to missing/invalid mapping">faults</abbr>. <br>
-        <strong>Fix:</strong> Visualize VA→PA mapping, expect <abbr title="Address Space Layout Randomization">ASLR</abbr>, and use tools (ASan/Valgrind).
-      </p>
-      <p class="callout"><strong>Trade-off:</strong> Large pages reduce TLB misses but can waste RAM; not a universal win.</p>
-
-      <h3 id="p-concurrency">Concurrency</h3>
-      <p>
-        <strong>Misconception:</strong> “Print statements prove my code is synchronized.” <br>
-        <strong>Reality:</strong> Logs can reorder; races can vanish under debugging. <br>
-        <strong>Fix:</strong> Use <abbr title="Data race detectors and sanitizers">detectors</abbr>, stress tests, timeouts, and <em>deterministic</em> unit tests where possible.
-      </p>
-      <p class="callout danger"><strong>Risk:</strong> Holding locks across I/O or callbacks → deadlock. Keep critical sections small.</p>
-
-      <h3 id="p-signals">Signals & Processes</h3>
-      <p>
-        <strong>Misconception:</strong> “Signals deliver immediately and to any thread I want.” <br>
-        <strong>Reality:</strong> Delivery semantics are nuanced; handlers run asynchronously. <br>
-        <strong>Fix:</strong> Keep handlers minimal, set flags, use <abbr title="Async-signal-safe: only certain functions are safe in signal handlers">async-signal-safe</abbr> calls, and handle <code>waitpid()</code> properly.
-      </p>
-
-      <h3 id="p-perf">Performance</h3>
-      <p>
-        <strong>Misconception:</strong> “Adding threads always speeds things up.” <br>
-        <strong>Reality:</strong> Contention, cache effects, and memory bandwidth limit scaling. <br>
-        <strong>Fix:</strong> Measure; shard; prefer <abbr title="Reader–writer locks allow concurrent reads">RW locks</abbr> or lock-free only when justified.
-      </p>
+    <section class="section" id="9-overview">
+      <h2>9.1 Overview & Objectives</h2>
+      <p><strong>Why it matters:</strong> Building a working model cements conceptual understanding. By making design choices explicit and measurable, you develop the instincts needed for performance, reliability, and security.</p>
+      <p><strong>Scope.</strong> The simulator runs on a host OS (Python or C). It models: (1) <em>processes/threads</em> with states and PCBs/TCBs; (2) a <em>scheduler</em> (FCFS, SJF/SRTF, RR, MLFQ as an extension); (3) <em>virtual memory</em> with paging, TLB hits/misses, and a configurable replacement policy (FIFO/LRU/Clock); (4) a tiny <em>filesystem</em> with inodes, directories, and a write-ahead log; (5) an <em>I/O layer</em> with devices (disk, console, timer) that produce <em>interrupts</em> and DMA-like transfers; (6) <em>synchronization</em> primitives (mutex, semaphore) for user tasks inside the simulator; (7) <em>protection</em> with users, permissions, and a minimal capability to bind a port or mount a volume.</p>
+      <p><strong>Out of scope.</strong> Real privilege boundaries, real syscalls, and hardware instruction emulation. We simulate timing and state transitions deterministically using a discrete event clock.</p>
+      <p><strong>Success criteria.</strong> Clear modular design, correctness against scenarios, reproducible metrics (latency, throughput, page-fault rates), and readable documentation with trade-offs. See the evaluation rubric at the end of this chapter.</p>
+      <p><em>Takeaway:</em> Think “small kernel in a box.” The fidelity is enough to test OS ideas, not to run untrusted binaries.</p>
     </section>
 
-    <section class="section">
-      <h2 id="9-2">9.2 Debugging OS-Level Code</h2>
-      <p>
-        System-level debugging mixes <strong>observation</strong> (what happened) with <strong>reproduction</strong> (how to make it happen again). Adopt a repeatable workflow:
-      </p>
+    <section class="section" id="9-architecture">
+      <h2>9.2 Architecture & Components</h2>
+      <p><strong>Why it matters:</strong> A clear architecture avoids a ball-of-mud simulator. Components with crisp interfaces make it possible to swap policies (e.g., scheduling) without rewriting mechanisms.</p>
+      <p><strong>Top-level components.</strong></p>
+      <ul>
+        <li><strong>Kernel core:</strong> bootstraps the system, holds the global clock, routes interrupts, and coordinates subsystems.</li>
+        <li><strong>Process/Thread manager:</strong> creates PCBs/TCBs, transitions states (new, ready, running, blocked, terminated), and tracks accounting data.</li>
+        <li><strong>Scheduler:</strong> maintains ready queues; selects next thread; implements preemption via timer interrupts; exposes policies via a strategy interface.</li>
+        <li><strong>Memory manager:</strong> creates address spaces, page tables, and a TLB cache; handles page faults and replacement; supports copy-on-write <em>fork</em> as an extension.</li>
+        <li><strong>Filesystem:</strong> provides path lookup, inodes, file descriptors, a directory tree, and a tiny write-ahead journal for crash consistency.</li>
+        <li><strong>Device layer:</strong> disks and consoles expose queues; a DMA model moves buffers; a programmable <em>Timer</em> generates periodic interrupts; a pseudo-NIC is optional.</li>
+        <li><strong>System call shim:</strong> a user-task API (e.g., <code>open/read/write/close/fork/exec/wait/sleep</code>) that maps to simulator methods.</li>
+        <li><strong>Security:</strong> user IDs, groups, file permissions (r/w/x), and a minimal capability set for privileged operations.</li>
+        <li><strong>Tracing & metrics:</strong> structured logs of events (schedule, faults, I/O completions) with timestamps; counters for queue depths and latencies.</li>
+      </ul>
+      <p><strong>Execution model.</strong> Use a <em>discrete-event simulator</em> with a single global time. Each operation posts future events (e.g., “disk completes read at t+ms”), which the kernel core processes in timestamp order. This keeps results deterministic and debuggable.</p>
+      <p><em>Takeaway:</em> Mechanisms are stable; policies are swappable. Keep all tunables (quantum, TLB size, cache sizes) in a config file for experiments.</p>
+    </section>
+
+    <section class="section" id="9-datastructures-apis">
+      <h2>9.3 Core Data Structures & APIs</h2>
+      <p><strong>Why it matters:</strong> Data structures make correctness and performance visible. Precise fields in PCBs, TCBs, and page tables support the metrics you will report.</p>
+      <ul>
+        <li><strong>PCB (Process Control Block):</strong> PID, UID/GID, state, parent PID, children list, open file table (fd→inode+offset), page table root, CPU time, start time, priority, and signal mask (optional).</li>
+        <li><strong>TCB (Thread Control Block):</strong> TID, owning PID, state, registers (abstracted), last scheduled time, CPU usage window, and affinity (CPU id for experiments).</li>
+        <li><strong>Ready queues:</strong> per-priority queues for RR/MLFQ, or a min-heap by predicted burst for SJF/SRTF. Include <code>enqueue</code>/<code>dequeue</code> and <code>peek_next</code> APIs.</li>
+        <li><strong>Page table:</strong> map <code>(VPN→PFN, perms, accessed, dirty)</code>. Implement multi-level as nested dicts or arrays. Include a small <em>TLB cache</em> with LRU eviction for realism.</li>
+        <li><strong>File system:</strong> inode table (<code>mode, uid, gid, size, blocks/extents, link_count, ctime, mtime</code>), directory entries (name→inode), free-space bitmap, and a <em>journal</em> ring buffer for metadata intents.</li>
+        <li><strong>Device queues:</strong> per-device submission/completion rings; each entry references buffers (frame lists) and callbacks on completion.</li>
+      </ul>
+      <p><strong>System call shim (subset).</strong> <code>fork()</code>, <code>exec(path, argv)</code>, <code>wait(pid)</code>, <code>open(path, flags)</code>, <code>read(fd, buf, n)</code>, <code>write(fd, buf, n)</code>, <code>close(fd)</code>, <code>sleep(ms)</code>, <code>getpid()</code>, <code>getuid()</code>, <code>nice(inc)</code>. Return errno-like codes on failure. Emit trace events for each call.</p>
+      <p><em>Takeaway:</em> Keep structures compact but sufficient to express policies and report metrics. Resist ad-hoc fields; prefer derived metrics from stable primitives.</p>
+    </section>
+
+    <section class="section" id="9-scheduling">
+      <h2>9.4 CPU Scheduling Module</h2>
+      <p><strong>Why it matters:</strong> You will compare latency, throughput, and fairness across algorithms and show how quantum and priority tuning affect results.</p>
+      <p><strong>Policies to implement.</strong> Start with FCFS and RR; add SJF (non-preemptive) and SRTF (preemptive) if time permits. As a stretch, implement MLFQ with aging and per-queue quanta. Expose configuration as JSON: <code>{"policy":"rr","quantum_ms":6,"mlfq_levels":3}</code>.</p>
+      <p><strong>Preemption mechanism.</strong> A programmable timer posts an interrupt every <code>Q</code> ms. On receipt, the kernel saves the running TCB state, enqueues it if still runnable, and dispatches the next ready thread. If the running thread blocks on I/O, the device completion event will re-enqueue it.</p>
+      <p><strong>Metrics.</strong> For each job: arrival time, first-response time, completion time, waiting time, and number of preemptions. For the system: throughput (jobs/sec), average and percentile response times, and context-switch rate.</p>
+      <p><strong>Experiments.</strong> Vary <code>Q</code>. Observe cache-sensitivity proxy effects: small <code>Q</code> increases context switches and can raise simulated “cache miss penalties” if you model them as extra resume costs. Show how aging prevents starvation in priority scheduling.</p>
+      <p><em>Takeaway:</em> Demonstrate that no single scheduler wins always; document which workloads benefit from each.</p>
+    </section>
+
+    <section class="section" id="9-memory">
+      <h2>9.5 Virtual Memory Module</h2>
+      <p><strong>Why it matters:</strong> Paging and replacement shape performance under pressure. Your simulator should make fault behavior and working sets visible.</p>
+      <p><strong>Features.</strong> Configurable page size (default 4 KiB), limited physical frames, multi-level page table, TLB with fixed entries, demand paging, and a replacement algorithm (FIFO, LRU, or Clock). Anonymous memory is zero-filled-on-demand; file-backed pages read from the disk device.</p>
+      <p><strong>Page fault flow.</strong> On missing translation: (1) consult page table; (2) if unmapped, allocate a frame (evict victim if needed); (3) if file-backed, schedule disk read to fill; (4) install mapping with perms; (5) resume thread. Count <em>minor</em> (TLB miss) vs <em>major</em> (I/O) faults.</p>
+      <p><strong>Replacement policy.</strong> Provide LRU and FIFO; implement Clock to approximate LRU with ref bits. Record eviction reason and victim age. Plot hit ratio vs frames in your report to illustrate Belady’s anomaly on FIFO traces.</p>
+      <p><strong>Copy-on-write (extension).</strong> Mark pages read-only after <code>fork</code>. On first write, fault and duplicate the frame. Track shared vs private pages to quantify memory savings.</p>
+      <p><strong>Metrics.</strong> Per-process RSS and working-set size, global fault rates over time, and average time lost to paging. Offer a “pressure knob” to limit frames so thrashing scenarios are easy to reproduce.</p>
+      <p><em>Takeaway:</em> Make memory visible: timelines of faults and histograms of residency illuminate behavior better than averages.</p>
+    </section>
+
+    <section class="section" id="9-filesystem">
+      <h2>9.6 Filesystem Module</h2>
+      <p><strong>Why it matters:</strong> Durable naming, metadata, and crash consistency are central to real systems. Your model should exercise rename+fsync patterns and journaling order.</p>
+      <p><strong>Design.</strong> Inode structure with mode bits, owner, size, and a vector of extents. Directories map names to inode numbers. A simple write-ahead journal records <em>metadata</em> operations (create, link, unlink, rename). Choose an extents-based allocator with a free-space bitmap. Support <code>open/read/write/close/rename/link/unlink/mkdir/rmdir</code>.</p>
+      <p><strong>Write path & durability.</strong> For ordered mode: write data to the page cache and schedule disk flush; append a journal record; on commit, persist journal then metadata updates; finally checkpoint. Implement <code>fsync(fd)</code> to wait for data and metadata, and <code>fsync(dir)</code> for directory updates.</p>
+      <p><strong>Crash simulation.</strong> Inject a power-cut event to stop the world between two writes. On restart, replay the journal to a consistent state. Show that the atomic rename pattern prevents torn files.</p>
+      <p><strong>Metrics.</strong> Journal throughput, average commit latency, write amplification (data written vs user data), and directory lookup depth distributions.</p>
+      <p><em>Takeaway:</em> Even in a simulator, ordering guarantees (and the cost of achieving them) become clear, which is precisely the lesson you want.</p>
+    </section>
+
+    <section class="section" id="9-io">
+      <h2>9.7 I/O & Device Model</h2>
+      <p><strong>Why it matters:</strong> Devices are asynchronous and queue-driven. Modeling submission/completion queues and interrupts unlocks realistic scheduling interactions.</p>
+      <p><strong>Disk device.</strong> Parameters: queue depth, average latency per request, variability (jitter), and throughput limit. The disk exposes a submission ring; completion events fire at <code>now + latency</code>, posting an interrupt that wakes blocked threads.</p>
+      <p><strong>Console device.</strong> Useful for user-visible effects; writes complete quickly; reads block until input events are injected.</p>
+      <p><strong>Timer.</strong> Generates periodic interrupts for preemption and sleep timeouts. The timer also drives the discrete event loop.</p>
+      <p><strong>DMA model.</strong> Simulate DMA by counting time proportional to bytes and bus bandwidth. The device “steals” memory bandwidth during transfers, which you can model as added delay to concurrent CPU resumes—optional but insightful.</p>
+      <p><strong>Interrupt handling.</strong> On interrupt, run a short handler to acknowledge and schedule a bottom-half to process completions. Expose <em>polling mode</em> as an option for comparison (useful when queue depths are high).</p>
+      <p><em>Takeaway:</em> Queueing creates throughput; interrupts create responsiveness. Your experiments will show the balance.</p>
+    </section>
+
+    <section class="section" id="9-sync">
+      <h2>9.8 Concurrency & Synchronization in the Simulator</h2>
+      <p><strong>Why it matters:</strong> Concurrency bugs are subtle. Deterministic simulation plus synchronization primitives teach good habits without the heisenbugs.</p>
+      <p><strong>Approach.</strong> Provide library primitives to user tasks: <code>mutex</code>, <code>semaphore</code>, and <code>condvar</code>. Implement them in terms of the simulator’s scheduler and wait queues so behavior is visible in traces.</p>
+      <p><strong>Deterministic replay.</strong> All random choices (e.g., tiebreakers) use a seeded PRNG. Offer a <code>--seed</code> flag and write the seed to logs, enabling reproduction. Provide a <code>--slow</code> option to pause between events while displaying state.</p>
+      <p><strong>Stress patterns.</strong> Include producer–consumer, readers–writers, and lock convoy scenarios. Report contention (time spent waiting for locks) and the longest waits.</p>
+      <p><em>Takeaway:</em> By making the scheduler the single arbiter of time, you gain stable tests and insightful traces.</p>
+    </section>
+
+    <section class="section" id="9-protection">
+      <h2>9.9 Protection & Privileges</h2>
+      <p><strong>Why it matters:</strong> Least privilege is not just for real kernels. A small capability system and per-file permissions make your simulator robust and educational.</p>
+      <p><strong>Users & groups.</strong> Maintain a user table (uid, name, groups). A process carries an effective uid and groups. Files have owners and mode bits. <code>open</code> checks r/w/x against the caller.</p>
+      <p><strong>Capabilities.</strong> Define two or three capabilities (e.g., <code>BIND_PRIV_PORT</code>, <code>MOUNT_FS</code>, <code>SET_TIME</code>). A process may hold zero or more capabilities; <code>exec</code> may drop but never gain capabilities unless the parent is privileged.</p>
+      <p><strong>Audit.</strong> Log all authorization failures with timestamp, uid, pid, operation, and object. Provide a <code>grep</code>-like CLI to filter audit logs for reports.</p>
+      <p><em>Takeaway:</em> A minimal policy engine surfaces the interactions between identity, files, and syscalls—and gives you security test cases.</p>
+    </section>
+
+    <section class="section" id="9-implementation">
+      <h2>9.10 Implementation Plan (Milestones)</h2>
+      <p><strong>Why it matters:</strong> Big-bang builds fail. Iterative milestones keep feedback loops short and quality high.</p>
       <ol>
-        <li><strong>Reproduce deterministically:</strong> Fix seeds, use small inputs, and script your steps. For concurrency bugs, add a mode that injects delays to encourage interesting interleavings.</li>
-        <li><strong>Gather evidence:</strong> Check return codes (<code>errno</code>), capture <abbr title="Standard Error stream">stderr</abbr>, and record timestamps. Use <code>strace</code>/<code>ktrace</code> to see <abbr title="System Calls: controlled transitions into the kernel">syscalls</abbr> and signals.</li>
-        <li><strong>Inspect state:</strong> Use a debugger (<code>gdb</code>, lldb) to step through, examine FDs, and verify <abbr title="Process Identifier">PIDs</abbr>, <abbr title="Thread Identifier">TIDs</abbr>, and memory.</li>
-        <li><strong>Isolate the failure:</strong> Reduce the program to the smallest reproducer. Replace real devices with fakes (temp files, loopback sockets).</li>
-        <li><strong>Protect and probe:</strong> Enable sanitizers (ASan/UBSan/TSan), add guard pages, and run under valgrind or similar tools. For performance, profile with <code>perf</code> or <code>dtrace</code>.</li>
+        <li><strong>M0 — Skeleton & Clock:</strong> Event loop, timer, logging, and configuration parser. Implement a null scheduler that runs a single thread.</li>
+        <li><strong>M1 — Processes & RR Scheduling:</strong> PCBs/TCBs, ready queue, Round Robin with preemption. Provide a simple <code>sleep(ms)</code> to test blocking/unblocking.</li>
+        <li><strong>M2 — Filesystem (read-only):</strong> Inodes, directories, <code>open/read/close</code>, and path resolution. Create an initial ramdisk image in JSON.</li>
+        <li><strong>M3 — Writable FS + Journal:</strong> <code>write/rename/link/unlink/mkdir</code>, ordered journal, and <code>fsync</code>. Add crash-&-replay harness.</li>
+        <li><strong>M4 — Virtual Memory:</strong> Page tables, TLB, demand paging, replacement, per-process RSS stats.</li>
+        <li><strong>M5 — I/O Devices:</strong> Disk queues, completions, and interrupt handling. Console I/O.</li>
+        <li><strong>M6 — Synchronization:</strong> Mutex, semaphore, condvar; implement user programs that exercise them.</li>
+        <li><strong>M7 — Security:</strong> Users, permissions, minimal capabilities, and audit logs.</li>
+        <li><strong>M8 — Polish & Visualization:</strong> Text UI to display run queues, page faults, and journal commits in real time; documentation and packaging.</li>
       </ol>
-      <div class="callout success">
-        <p><strong>Case Study (~180 words):</strong> Your mini shell sporadically hangs at the end of a pipeline. You enable <code>strace</code> and see the final process stuck in <code>read()</code>. Comparing FD tables with <code>ls -l /proc/&lt;pid&gt;/fd</code>, you notice lingering write ends on the pipe in the parent. By closing all unused ends after forking—and setting <code>FD_CLOEXEC</code> on inherited descriptors—the hang disappears. A second issue surfaces: background jobs occasionally become zombies. Adding a non-blocking <code>waitpid(-1, &amp;st, WNOHANG)</code> in the prompt loop fixes reaping. Takeaway: syscall traces and FD audits reveal lifecycle bugs quickly; fix them with clear ownership and consistent close semantics.</p>
-      </div>
+      <p><em>Takeaway:</em> Commit after each milestone with tests and sample outputs. Avoid scope creep; prioritize clarity.</p>
     </section>
 
-    <section class="section">
-      <h2 id="9-3">9.3 Suggested Next Steps (3-Month Plan)</h2>
-      <p>
-        Move from beginner to intermediate with a focused plan that balances depth and practice.
-      </p>
-
-      <h3>Month 1 — Scheduling & Virtual Memory</h3>
+    <section class="section" id="9-testing">
+      <h2>9.11 Testing & Validation</h2>
+      <p><strong>Why it matters:</strong> Correctness depends on invariant checks more than on ad-hoc prints. Bake assertions into subsystems and practice disciplined testing.</p>
+      <h3 id="9-11-1-unit">9.11.1 Unit tests</h3>
       <ul>
-        <li>Read: short chapters on <abbr title="CPU Scheduling">scheduling</abbr> (MLFQ) and <abbr title="Virtual Memory">VM</abbr> (paging, COW).</li>
-        <li>Lab: modify a toy scheduler (time slice, priorities) and measure <abbr title="Latency: response delay">latency</abbr> vs. throughput.</li>
-        <li>Exercise: implement a COW demo with <code>fork()</code> and memory writes; chart <abbr title="Resident Set Size">RSS</abbr> changes.</li>
+        <li>Page table translate/map/unmap invariants; TLB coherence after unmap.</li>
+        <li>Ready queue ordering for each policy; preemption after quantum expiry.</li>
+        <li>Filesystem path resolution (<code>..</code>, symlinks if implemented); journal replay idempotence.</li>
+        <li>Device queues accept at most configured depth; completion order matches posted latency.</li>
       </ul>
-
-      <h3>Month 2 — Filesystems & Storage</h3>
+      <h3 id="9-11-2-integration">9.11.2 Integration tests</h3>
       <ul>
-        <li>Read: inodes, directories, page cache, journaling/CoW.</li>
-        <li>Lab: write a user-space FS (FUSE) that exposes a synthetic tree; add caching and durability toggles.</li>
-        <li>Exercise: benchmark <code>read()</code> vs. <code>mmap()</code> for large files; analyze page faults.</li>
+        <li>Fork/exec/wait pipeline with file I/O and memory touches generates predictable fault and I/O traces.</li>
+        <li>Crash after rename + fsync yields either old or new file, never torn.</li>
+        <li>Under memory pressure, eviction rate rises and working-set tracking stabilizes.</li>
       </ul>
-
-      <h3>Month 3 — Concurrency & Systems Projects</h3>
+      <h3 id="9-11-3-fault">9.11.3 Fault injection</h3>
       <ul>
-        <li>Read: locks, lock ordering, atomics, memory models.</li>
-        <li>Project: extend your mini shell with <code>jobs</code>, <code>fg/bg</code>, pipelines of N commands, and <abbr title="Command-line editing and history via GNU readline or similar">readline</abbr>.</li>
-        <li>Stretch: contribute a small patch to an open-source OS component or driver (docs/tests count!).</li>
+        <li>Drop random interrupts; ensure bottom halves recover using polling fallback.</li>
+        <li>Randomly fail <code>read</code>/<code>write</code> with <code>EIO</code>; check that apps propagate errors and the journal stays consistent.</li>
+        <li>Kill power at random instruction counts; ensure replay restores a consistent FS.</li>
       </ul>
-
-      <div class="callout info">
-        <strong>Analogy:</strong> Think of this plan as progressive overload in the gym—small, consistent increases in complexity build lasting strength without injury (burnout).
-      </div>
-    </section>
-
-    <section class="section">
-      <h2 id="resources">Resources & Further Reading</h2>
-      <div class="resource-list">
-        <div class="item">
-          <div>
-            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces</a>
-            <div class="meta">Free, approachable coverage with projects; ideal for your 3-month plan.</div>
-          </div>
-          <span class="badge">Open</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://man7.org/linux/man-pages/" target="_blank">man7.org — Linux man-pages</a>
-            <div class="meta">Authoritative syscall and libc documentation for deep dives and debugging.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://github.com/mit-pdos/xv6-riscv" target="_blank">xv6 (RISC-V) Teaching OS</a>
-            <div class="meta">Small, readable kernel to learn scheduling, VM, and drivers by reading real code.</div>
-          </div>
-          <span class="badge">Code</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://pages.cs.wisc.edu/~remzi/Classes/802/Spring2018/Projects/p1a.html" target="_blank">FUSE Tutorials & Guides</a>
-            <div class="meta">Build user-space file systems to practice FS ideas without kernel risk.</div>
-          </div>
-          <span class="badge">Guide</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://doc.rust-lang.org/nomicon/" target="_blank">Rust Nomicon (for systems safety)</a>
-            <div class="meta">If you branch into Rust systems work, this covers ownership and unsafe code patterns.</div>
-          </div>
-          <span class="badge">Reference</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="section practice">
-      <div class="title">Practice Tasks <span class="badge">~60–90 min</span></div>
-      <ol>
-        <li><strong>Self-Diagnostic (10–15 min):</strong> List the two most confusing OS concepts for you and why. <em>Success:</em> You can articulate the confusion and link it to a chapter section or example.</li>
-        <li><strong>Bug Hunt (20–30 min):</strong> Intentionally add a file-descriptor leak to your shell; use <code>lsof</code> or <code>/proc/&lt;pid&gt;/fd</code> to find it. <em>Success:</em> You locate the leak and patch it with disciplined close semantics.</li>
-        <li><strong>Durability Drill (15–20 min):</strong> Write a program that appends lines and crashes intentionally. Test with and without <code>fsync()</code>. <em>Success:</em> You can explain which lines persist and why.</li>
-        <li><strong>Concurrency Check (10–15 min):</strong> Stress-test a shared counter with/without a mutex and plot results. <em>Success:</em> The race demonstrates lost updates; the lock fixes it.</li>
-      </ol>
-    </section>
-
-    <section class="section mastery">
-      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
-
-      <details>
-        <summary>1) Explain why logs can hide races.</summary>
-        <p><strong>Sample answer:</strong> Logging changes timing and can serialize operations, masking interleavings; races may vanish under observation.</p>
-      </details>
-
-      <details>
-        <summary>2) What’s the difference between a filename and a file?</summary>
-        <p><strong>Sample answer:</strong> A filename is a directory entry; the file is the inode + data. Identity is the inode number, not the name.</p>
-      </details>
-
-      <details>
-        <summary>3) Why might large pages hurt some workloads?</summary>
-        <p><strong>Sample answer:</strong> Increased internal fragmentation and fewer fine-grained placement options can waste RAM and cache.</p>
-      </details>
-
-      <details>
-        <summary>4) Name one safe pattern for signal handlers.</summary>
-        <p><strong>Sample answer:</strong> Do minimal work: set a flag or write to a pipe; avoid non-async-signal-safe functions.</p>
-      </details>
-
-      <details>
-        <summary>5) Apply: Your shell sometimes leaves zombies. What’s the fix?</summary>
-        <p><strong>Sample answer:</strong> Regularly call <code>waitpid(-1, &amp;st, WNOHANG)</code> (e.g., in the prompt loop) to reap finished children.</p>
-      </details>
-
-      <details>
-        <summary>6) Evaluate: When should you prefer processes over threads?</summary>
-        <p><strong>Sample answer:</strong> When isolation/fault containment is key, or when mixing libraries with incompatible runtimes; processes provide separate address spaces.</p>
-      </details>
-
-      <details>
-        <summary>7) Extend: What guard can you add to prevent deadlocks?</summary>
-        <p><strong>Sample answer:</strong> Enforce a global lock-ordering scheme and assert compliance in debug builds; keep I/O outside critical sections.</p>
-      </details>
-    </section>
-
-    <section class="section">
-      <h2 id="recap">Recap & Next Steps</h2>
+      <h3 id="9-11-4-metrics">9.11.4 Metrics & reproducibility</h3>
       <ul>
-        <li>Pitfalls often stem from misconceptions about identity (files), isolation (threads vs. processes), and visibility (concurrency).</li>
-        <li>Systematic debugging uses traces, reducers, and sanitizers; prioritize deterministic repros.</li>
-        <li>A 3-month plan can convert beginner knowledge into intermediate skill via targeted reading and labs.</li>
+        <li>Emit CSVs for schedule events, fault counts, and I/O latencies; include <code>--seed</code> in outputs.</li>
+        <li>Report p50/p95/p99 of response times and the coefficient of variation for stability.</li>
+        <li>Capture configuration files alongside results to make runs comparable.</li>
       </ul>
-      <p><strong>Up next:</strong> Visit the <a href="chapters/appendix.html">Appendix</a> for a consolidated pitfalls checklist and a progression roadmap, then keep the <a href="chapters/glossary.html">Glossary</a> handy as you build larger systems.</p>
+      <p><em>Takeaway:</em> Trust comes from tests you can rerun. Treat your simulator like production software.</p>
+    </section>
+
+    <section class="section" id="9-cli">
+      <h2>9.12 CLI & User Programs</h2>
+      <p><strong>Why it matters:</strong> A clear CLI and a small library of user programs make demos compelling and bug reports actionable.</p>
+      <p><strong>CLI design.</strong> <code>mini-os run --policy=rr --quantum=6 --frames=128 --trace out/trace.json --seed 42 program.json</code></p>
+      <p><strong>User program format.</strong> JSON describing processes, threads, CPU bursts, I/O requests, and memory references by page number. Example (abridged):</p>
+      <pre data-lang="json"><code>{
+  "processes": [
+    {"name":"A","uid":1000,
+     "threads":[{"cpu_ms":5,"refs":[1,2,3,4,1,2],"reads":[{"fd":"/tmp/log","bytes":4096}]}]
+    },
+    {"name":"B","uid":1001,
+     "threads":[{"cpu_ms":20,"refs":[10,11,12,10,11,12],"writes":[{"fd":"/tmp/out","bytes":8192}]}]
+    }
+  ]
+}</code></pre>
+      <p><strong>Sample session.</strong> Run two programs with different policies and compare metrics. The <code>report</code> subcommand summarizes results and can generate simple ASCII tables (no external dependencies).</p>
+      <p><em>Takeaway:</em> Demos should be a single command away. The easier it is to run, the better your evaluation will be.</p>
+    </section>
+
+    <section class="section" id="9-extensions">
+      <h2>9.13 Suggested Extensions</h2>
+      <ul>
+        <li><strong>MLFQ with I/O boost:</strong> Promote threads that frequently block before consuming their quantum.</li>
+        <li><strong>Pipes & sockets:</strong> Add unidirectional pipes for IPC and a simple loopback socket with send/recv queues.</li>
+        <li><strong>Shell:</strong> Build a minimal shell that launches user programs and provides built-ins for <code>ps</code>, <code>kill</code>, and <code>iostat</code>.</li>
+        <li><strong>Copy-on-write fork:</strong> Measure memory savings and write-amplification under different workloads.</li>
+        <li><strong>NUMA model:</strong> Multiple memory nodes with different access costs; add first-touch allocation.</li>
+        <li><strong>Security sandbox:</strong> Per-process deny-lists for syscalls; a fake <code>seccomp</code> filter that returns <code>EPERM</code> for blocked calls.</li>
+      </ul>
+      <p><em>Takeaway:</em> Target one or two extensions that illuminate trade-offs you care about. Depth beats breadth.</p>
+    </section>
+
+    <section class="section" id="9-evaluation">
+      <h2>9.14 Evaluation Rubric</h2>
+      <p><strong>Why it matters:</strong> Consistent evaluation highlights learning and distinguishes a polished engineering artifact from a demo.</p>
+      <table>
+        <thead><tr><th>Criterion</th><th>Excellent (A)</th><th>Good (B)</th><th>Acceptable (C)</th><th>Poor (D/F)</th></tr></thead>
+        <tbody>
+          <tr><td>Correctness</td><td>All subsystems pass tests; crash/replay consistent</td><td>Minor edge bugs</td><td>Works for happy paths only</td><td>Frequent incorrect states</td></tr>
+          <tr><td>Design</td><td>Clear modules; policies swappable; clean interfaces</td><td>Mostly modular; some leaks</td><td>Tangled dependencies</td><td>Monolith; hard to change</td></tr>
+          <tr><td>Observability</td><td>Rich traces; metrics; reproducible runs</td><td>Basic logs; few metrics</td><td>Sparse prints</td><td>No insight into behavior</td></tr>
+          <tr><td>Performance study</td><td>Well-motivated experiments; sound conclusions</td><td>Some experiments; light analysis</td><td>Graphs without analysis</td><td>No study</td></tr>
+          <tr><td>Documentation</td><td>Concise README; how-to; diagrams/timelines</td><td>Readable but incomplete</td><td>Minimal notes</td><td>None</td></tr>
+        </tbody>
+      </table>
+      <p><em>Takeaway:</em> Aim for reproducibility and clarity; they make your project evaluable and reusable.</p>
+    </section>
+
+    <section class="section" id="9-how-to-run">
+      <h2>9.15 How to Build, Run & Report</h2>
+      <p><strong>Why it matters:</strong> A frictionless setup maximizes feedback and lets others learn from your work.</p>
+      <ul>
+        <li><strong>Languages.</strong> Python (fewer lines, faster iteration) or C (closer to systems details). If using C, structure as libraries and a CLI tool; if Python, package with a <code>pyproject.toml</code>.</li>
+        <li><strong>Dependencies.</strong> Keep minimal. For charts, you can emit CSV and plot with any external tool; the simulator itself should not depend on heavy plotting libraries.</li>
+        <li><strong>Build/run.</strong> Provide <code>make test</code>, <code>make run</code> (or equivalent) and a <code>--help</code> that lists all flags. Include sample JSON programs and expected outputs.</li>
+        <li><strong>Report.</strong> Submit a short PDF/Markdown: goals, design, trade-offs, experiments (tables of metrics), and conclusions. Include screenshots of your text UI if you built one.</li>
+        <li><strong>Repository hygiene.</strong> Version-control the code; tag releases for milestones; use issues to track bugs; write a CONTRIBUTING note for future you.</li>
+      </ul>
+      <p><em>Takeaway:</em> Treat your project like an open-source tool anyone should be able to clone and run within five minutes.</p>
+    </section>
+
+    <section class="section" id="9-pitfalls">
+      <h2>9.16 Pitfalls & Debugging Tips</h2>
+      <p><strong>Why it matters:</strong> Anticipating failure modes saves hours. These are the most common traps for this project and how to escape them.</p>
+      <ul>
+        <li><strong>Global time drift:</strong> If you mix real-time sleeps with the event clock, traces become non-deterministic. Use only the simulator clock for timing.</li>
+        <li><strong>Blocking in handlers:</strong> If interrupts perform heavy work, preemption is delayed and metrics become skewed. Offload to bottom halves.</li>
+        <li><strong>Page table/TLB incoherence:</strong> Forgetting to invalidate TLB entries after unmap causes reads of freed frames. Centralize map/unmap and TLB ops.</li>
+        <li><strong>Journal ordering bugs:</strong> If you expose new metadata before data is on disk, crash replay may reveal garbage. Enforce ordered mode in code paths.</li>
+        <li><strong>Lock ordering:</strong> Establish and assert a total lock order (e.g., FS->VM->Proc). Add debug builds that check acquisition order.</li>
+        <li><strong>Missing tests:</strong> Every subsystem should ship with property tests (e.g., replay is idempotent; LRU never evicts most recently used).</li>
+        <li><strong>Unbounded queues:</strong> A single burst can exhaust memory. Bound all queues and backpressure callers.</li>
+      </ul>
+      <p><em>Takeaway:</em> When in doubt, add assertions and shrink the problem to a minimal failing case you can replay.</p>
+    </section>
+
+    <section class="section" id="9-resources">
+      <h2>Resources</h2>
+      <ul class="resource-list">
+        <li class="item"><span>Remzi &amp; Andrea Arpaci-Dusseau — <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces</a></span><span class="meta">Open-access text with labs on scheduling, VM, and filesystems. (2018)</span></li>
+        <li class="item"><span>Silberschatz, Galvin, Gagne — <em>Operating System Concepts</em></span><span class="meta">Canonical definitions for PCBs, scheduling metrics, and VM. (Wiley)</span></li>
+        <li class="item"><span>Tanenbaum &amp; Bos — <em>Modern Operating Systems</em></span><span class="meta">Readable implementation perspectives and case studies. (Pearson)</span></li>
+        <li class="item"><span>Linux man-pages & kernel docs</span><span class="meta">Ground truth for syscall semantics and journaling concepts. (kernel.org)</span></li>
+      </ul>
+    </section>
+
+    <section class="section" id="9-recap-next">
+      <h2>Recap & Next Steps</h2>
+      <ul>
+        <li><strong>Recap:</strong> You designed a modular simulator with mechanisms (processes, VM, FS, I/O) and swappable policies (scheduling, replacement, journaling modes).</li>
+        <li><strong>Recap:</strong> Deterministic time, concise data structures, and rich tracing make experiments credible and bugs reproducible.</li>
+        <li><strong>Recap:</strong> Your evaluation will compare policies under controlled workloads and argue for choices with evidence.</li>
+        <li><strong>Next:</strong> Chapter 10 distills common pitfalls, debugging strategies, and a roadmap to intermediate systems programming.</li>
+      </ul>
     </section>
 
     <nav class="next-prev">
-      <a href="chapters/ch08.html" rel="prev">Previous: Capstone — Mini Shell</a>
-      <a href="chapters/appendix.html" rel="next">Next: Appendix — Progression & Pitfalls</a>
+      <a class="prev" href="chapters/ch08.html" rel="prev">← Prev: Chapter 08 — Security, Protection &amp; User Privileges</a>
+      <a class="next" href="chapters/ch10.html" rel="next">Next → Chapter 10: Pitfalls, Debugging &amp; Next Steps</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for /chapters/)
-    - [x] <base> present & correct
-    - [x] Canonical nav verbatim; active link correct
-    - [x] Pager prev/next valid (ch08 ↔ appendix)
-    - [x] Sections meet Depth minima (≥1,200 words; 2+ examples; 1 case; 1 analogy; 1 trade-off)
-    - [x] Practice 3–5 with criteria; Mastery 5–7 with answers
-    - [x] ≥8 glossary terms via <abbr>
-
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager prev→ch08, next→ch10
+    - [x] Order: Hero → Numbered Sections → Resources → Recap
+    - [x] ≥1,800 words of prose across sections; headings H1→H2; IDs prefixed 9.*
+    - [x] No external images used; Image Link Audit not required for this chapter
+    - [x] Head/meta complete; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>

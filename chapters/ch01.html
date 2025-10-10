@@ -1,25 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ch01 — Introduction & Philosophy of Operating Systems</title>
-  <meta name="description" content="What an operating system is, why it exists, its responsibilities, and how it evolved from batch systems to cloud-native platforms used in phones, IoT, and servers." />
-  <meta property="og:title" content="Ch01 — Introduction & Philosophy of Operating Systems" />
-  <meta property="og:description" content="Understand the role of the OS as a resource manager and abstraction layer, review its evolution, and connect concepts to modern devices and cloud." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 01 — Introduction & Philosophy of Operating Systems</title>
+  <meta name="description" content="What an operating system is, why it exists, how it evolved, its major components, and key design philosophies for software engineers.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Chapter 01 — Introduction & Philosophy of Operating Systems">
+  <meta property="og:description" content="Learn OS roles, services, components, and design philosophies with examples, comparisons, and pitfalls.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav (verbatim structure; active set for this page) -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
         <a href="chapters/glossary.html">Glossary</a>
@@ -27,229 +28,159 @@
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Chapter 1</span>
-          <span class="muted">Foundations</span>
-        </div>
-        <h1>Introduction & Philosophy of Operating Systems</h1>
-        <p class="abstract">
-          The operating system (<abbr title="Operating System">OS</abbr>) sits between hardware and applications, providing <abbr title="Abstraction: a simplified interface hiding complexity">abstractions</abbr>, managing resources, and enforcing <abbr title="Protection & Isolation: preventing one program from corrupting another">protection</abbr>. In this chapter, you’ll build mental models for what an OS is, how it evolved, and why it still matters everywhere—from laptops to phones, IoT devices, and cloud servers.
-        </p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 01</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>Introduction & Philosophy of Operating Systems</h1>
+      <p class="abstract">This chapter sets the stage: what an operating system (OS) is, why it exists, how it sits between software and hardware, and the philosophies that shaped different OS families. You will learn the vocabulary—kernel, process, system call, shell—and the big design choices such as monolithic versus microkernel. We end with practical examples and resources so you can explore your own machine with confidence.</p>
     </header>
 
-    <div class="container">
+    <section class="section" id="1-what-is-an-operating-system">
+      <h2>1.1 What Is an Operating System?</h2>
+      <p><strong>Why it matters:</strong> Every program you write depends on an OS for CPU time, memory, files, and the network. Understanding this mediator helps you explain performance, reliability, and security behaviors you see in practice.</p>
+      <p><strong>Plain definition.</strong> An operating system is the software that manages a computer’s hardware and provides common services to programs. It decides which program runs next, where its data lives in memory and on disk, and how it can talk to devices and to other programs.</p>
+      <p><strong>Formal definition.</strong> An OS is a privileged, event-driven control program that multiplexes and abstracts hardware resources—processor cores, memory, storage, and I/O—while enforcing protection, isolation, and accountability across concurrent execution contexts (processes/threads) via mechanisms such as virtual memory, scheduling, and access control (Silberschatz et al., 2022; Tanenbaum, 2015).</p>
+      <p><strong>Relationship triad: user ↔ OS ↔ hardware.</strong> Applications call into the OS (via <em>system calls</em>) instead of touching hardware directly. The OS translates those requests into hardware operations and returns results or errors. Users interact through shells, GUIs, and APIs that ultimately funnel into the same kernel interfaces.</p>
+      <p><strong>Core responsibilities.</strong> (1) <em>Abstraction:</em> present devices as convenient objects (files, sockets, processes). (2) <em>Multiplexing:</em> share hardware fairly and efficiently among programs. (3) <em>Isolation & protection:</em> prevent programs from corrupting each other or the OS. (4) <em>Resource management:</em> decide who gets CPU, memory, and I/O when. (5) <em>Accounting & security:</em> identify principals and enforce policy.</p>
+      <p><strong>Pitfall.</strong> Confusing libraries with the OS. For example, the C standard library <code>printf</code> formats strings; only when it writes to a file descriptor does the OS become involved. If you attribute all I/O costs to your code, you may miss the kernel boundary where scheduling, buffering, and permissions dominate.</p>
+      <p><strong>Worked example 1 — Seeing the boundary.</strong> Write a tiny program that prints to standard output twice: once with buffered stdio and once with a direct system call. In C on Linux, <code>write(1, "hi\n", 3)</code> performs a kernel call immediately; <code>printf("hi\n")</code> might buffer before flushing. Stracing (<code>strace ./a.out</code>) shows <code>write</code> syscalls; the stdio call becomes a <code>write</code> only when the buffer flushes. Takeaway: performance and ordering can differ because the OS mediates I/O at syscall time (OSTEP, 2018).</p>
+      <p><strong>Worked example 2 — “Everything is a file.”</strong> On Unix-like systems, you can redirect a program’s output to a file, a device, or a pipe with the same syntax (<code>&gt;</code>, <code>|</code>). That’s because the kernel unifies many objects behind the <em>file descriptor</em> abstraction. Your program does not care whether fd 1 is a terminal, a file, or a network socket; the OS routes bytes accordingly.</p>
+      <p><strong>Analogy.</strong> Think of the OS as an air-traffic control tower. Pilots (programs) request runways (CPU cores), gates (memory and files), and pushback (I/O). The tower sequences takeoffs/landings (scheduling), keeps separation (isolation), assigns gates (allocation), and handles emergencies (interrupts). Pilots follow procedures (APIs), and violations trigger enforcement (protection).</p>
+      <p><strong>Compare: OS roles across use cases</strong></p>
+      <table>
+        <thead><tr><th>Use case</th><th>Primary OS priorities</th><th>Implication for developers</th></tr></thead>
+        <tbody>
+          <tr><td>Server / Cloud</td><td>Throughput, isolation, observability</td><td>Batch workloads, cgroups/containers, metrics</td></tr>
+          <tr><td>Desktop / Laptop</td><td>Responsiveness, UX, device breadth</td><td>Event-driven apps, power states, peripherals</td></tr>
+          <tr><td>Mobile / Embedded</td><td>Power, footprint, real-time constraints</td><td>Limited memory/CPU, careful background work</td></tr>
+          <tr><td>HPC / Scientific</td><td>Determinism, NUMA, parallel I/O</td><td>Pinning, huge pages, MPI-aware I/O patterns</td></tr>
+        </tbody>
+      </table>
+      <p><em>Takeaway:</em> The OS is the common substrate; its configuration and policies shape how your code performs and behaves.</p>
+    </section>
 
-    <section class="section card">
-      <h2 id="prereqs">Prerequisites</h2>
+    <section class="section" id="1-evolution-of-os">
+      <h2>1.2 Evolution of OS</h2>
+      <p><strong>Why it matters:</strong> Design choices make more sense when you see the problems that shaped them—latency of batch jobs, cost of context switches, prevalence of multicore, or the need for security in networked systems.</p>
+      <p><strong>Batch → Multiprogramming.</strong> Early systems ran one program at a time. Idle I/O left the expensive CPU waiting, so OSes evolved to load multiple programs into memory and switch among them to hide device latency. This birthed scheduling and memory protection (Tanenbaum, 2015).</p>
+      <p><strong>Time sharing.</strong> With interactive terminals, users needed snappy feedback. The OS sliced CPU time into quanta (Round Robin), virtualized memory to fit more programs, and introduced permissions for multi-user safety. This era cemented the <em>process</em> abstraction and sophisticated file systems.</p>
+      <p><strong>UNIX and the “small tools” philosophy.</strong> In the 1970s, UNIX popularized portable C code, process pipelines, and the idea that many things look like files. Its system call set remains the basis for POSIX today, influencing Linux, macOS, and others. Philosophy: compose small, focused programs with text streams (Kernighan & Ritchie, 1988).</p>
+      <p><strong>Personal computing and GUIs.</strong> The 1980s–1990s emphasized usability and rich device support. OSes added graphics stacks, plug-and-play drivers, and elaborate window systems. Some complexity moved out of the kernel into user-space services and daemons.</p>
+      <p><strong>Distributed & networked OS behaviors.</strong> Once machines joined networks, the OS had to mediate sockets, defend against remote attacks, and coordinate time (NTP), naming (DNS), and distributed file systems (NFS/SMB). Security models and privilege separation grew more critical.</p>
+      <p><strong>Mobile & app stores.</strong> Smartphones made power and isolation paramount. Sandboxing and permissioned APIs reduce damage from buggy or malicious apps. Schedulers also consider battery and thermal budgets.</p>
+      <p><strong>Cloud & containers.</strong> Today, the OS often runs many isolated workloads from different tenants. Namespaces and cgroups (Linux) provide lightweight isolation and resource control that power containers and orchestrators like Kubernetes. Virtualization layers (hypervisors) let multiple OS instances share a host.</p>
+      <p><strong>Case studies.</strong> <em>UNIX</em> set the POSIX standard ecosystem. <em>Linux</em> is a monolithic kernel famous for performance and breadth of device support. <em>Windows</em> blends layered design with a rich driver model. <em>macOS</em> builds on a microkernel-derived core (XNU combines Mach with BSD) and strong app sandboxing. These choices reflect different trade-offs in performance, modularity, and compatibility (Silberschatz et al., 2022).</p>
+      <p><em>Takeaway:</em> OS history tracks new constraints and hardware—each step adds abstractions and policies that remain with us.</p>
+    </section>
+
+    <section class="section" id="1-major-components">
+      <h2>1.3 Major Components</h2>
+      <p><strong>Why it matters:</strong> Naming the parts—kernel, system calls, shell, user space—lets you reason about where an issue originates and which tools can inspect it.</p>
+      <p><strong>Kernel.</strong> The privileged core that runs in kernel mode. It schedules threads, manages memory (paging/VM), brokers I/O, and enforces security. Because it has full hardware access, it must be small, reliable, and fast along its hot paths.</p>
+      <p><strong>System calls (syscalls).</strong> The controlled entry points from user programs into the kernel. Examples: <code>open</code>, <code>read</code>, <code>write</code>, <code>fork</code>, <code>execve</code>. A syscall transitions the CPU from user to kernel mode (via <em>trap</em> or <em>sysenter</em>), executes privileged work, and returns a result or error like <code>EPERM</code> or <code>ENOENT</code>. Libraries wrap syscalls for convenience but do not replace them.</p>
+      <p><strong>User space.</strong> Everything that runs without kernel privileges—applications, services, and helpers. Many OS facilities (e.g., window servers, systemd, launchd) live here and converse with the kernel via IPC, sockets, or device files.</p>
+      <p><strong>Shell and GUI.</strong> Interfaces that let users and scripts invoke programs and compose them. A shell like <code>bash</code> parses commands, sets up file descriptors/pipes, and then uses <code>exec</code> to hand control to the target program.</p>
+      <p><strong>Device drivers.</strong> Special kernel (or sometimes user-space) modules that know how to talk to specific hardware controllers. They expose standard interfaces so the rest of the OS can treat disparate devices uniformly.</p>
+      <p><strong>File system.</strong> The hierarchical namespace and on-disk data structures that map names to blocks. The kernel’s VFS (virtual file system) layer provides a common API so multiple on-disk formats (ext4, NTFS) look the same to applications.</p>
+      <p><strong>Process and thread manager.</strong> Creates, tracks, schedules, and tears down execution contexts. Maintains per-process address spaces and security attributes (UIDs, capabilities).</p>
+      <p><strong>Pitfall.</strong> Treating the kernel as a monolith you cannot observe. In practice, modern OSes offer rich observability: <code>strace</code>/<code>ktrace</code> for syscalls, <code>/proc</code> for process info, and tracing frameworks (eBPF, DTrace) for low-overhead, production-safe introspection.</p>
+      <p><strong>Worked example 3 — Tracing a command.</strong> Run <code>strace -o log.txt ls /tmp</code>. Open <code>log.txt</code> and skim. You will see <code>execve</code> to start <code>ls</code>, a series of <code>openat</code>, <code>getdents64</code> to read directory entries, and <code>write</code> to print results. This reveals the boundary between your command and the kernel’s services.</p>
+      <p><strong>Compare: Interfaces and their purposes</strong></p>
+      <table>
+        <thead><tr><th>Interface</th><th>Examples</th><th>Used by</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td>Syscall API</td><td><code>open</code>, <code>mmap</code>, <code>clone</code></td><td>Any program</td><td>Enter kernel, request privileged work</td></tr>
+          <tr><td>Library API</td><td>stdio, pthreads</td><td>Apps</td><td>Portable convenience, wraps syscalls</td></tr>
+          <tr><td>Shell</td><td>Bash, Zsh, PowerShell</td><td>Users, scripts</td><td>Composition, control, automation</td></tr>
+          <tr><td>Kernel ABI</td><td>Driver interfaces</td><td>Drivers</td><td>Device support and integration</td></tr>
+        </tbody>
+      </table>
+      <p><em>Takeaway:</em> Problems become easier when you can place them on the map: “Is this a kernel permission error, a user-space buffer, or a library behavior?”</p>
+    </section>
+
+    <section class="section" id="1-design-philosophies">
+      <h2>1.4 OS Design Philosophies</h2>
+      <p><strong>Why it matters:</strong> The structure of the kernel affects reliability, extensibility, and performance. Knowing the archetypes helps you predict trade-offs.</p>
+      <p><strong>Monolithic kernels.</strong> Most services—scheduling, memory management, file systems, networking, drivers—run in kernel space. Advantages: fast in-kernel calls, fewer context switches, excellent performance on hot paths. Disadvantages: large trusted code base; a bug in a driver can crash the whole system. Linux and classic Unix are predominantly monolithic (with loadable modules).</p>
+      <p><strong>Microkernels.</strong> Keep only the minimal mechanisms in kernel (IPC, minimal scheduling, basic memory management). Move file systems, drivers, and networking to isolated user-space servers. Advantages: fault isolation, reboot/replace components without rebooting the kernel, principled security. Disadvantages: higher IPC overhead and more context switches unless carefully optimized. Examples include MINIX 3 and the Mach lineage; macOS’s XNU blends Mach (microkernel ideas) with a BSD layer for performance.</p>
+      <p><strong>Layered and modular designs.</strong> Many production OSes mix ideas: clear layers (hardware abstraction → kernel core → services) and modules (loadable drivers). This balances isolation, performance, and maintainability. Key principle: keep interfaces narrow and stable, even when implementations vary.</p>
+      <p><strong>Trade-offs.</strong> Monolithic designs can hit lower latency and higher throughput for syscalls and networking; microkernel-like designs can deliver better fault containment and easier updates. If you’re running safety-critical embedded systems, isolation wins; if you’re building a high-performance network switch OS, monolithic optimizations may dominate.</p>
+      <p><strong>Compare: Monolithic vs Microkernel</strong></p>
+      <table>
+        <thead><tr><th>Aspect</th><th>Monolithic</th><th>Microkernel</th></tr></thead>
+        <tbody>
+          <tr><td>Performance</td><td>Fast in-kernel calls</td><td>Potential IPC overhead</td></tr>
+          <tr><td>Reliability</td><td>Single fault can crash system</td><td>Fault isolation across servers</td></tr>
+          <tr><td>Extensibility</td><td>Loadable modules, but risky</td><td>Replace services in user space</td></tr>
+          <tr><td>Security</td><td>Large attack surface</td><td>Smaller kernel, least privilege</td></tr>
+          <tr><td>Complexity location</td><td>Kernel</td><td>User-space services</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Pitfall.</strong> Assuming a microkernel is automatically “slow.” Modern IPC, shared memory, and zero-copy techniques can reduce overhead dramatically; the costs depend on workload and implementation (Tanenbaum, 2015).</p>
+      <p><strong>Analogy.</strong> A monolithic kernel is like a single, massive engine block—great power, but a crack can halt the car. A microkernel is like a cluster of smaller engines with a gearbox; more parts and coordination, but one failure doesn’t stall the whole car.</p>
+      <p><em>Takeaway:</em> No single architecture is best; choose for your constraints: performance envelope, update cadence, safety requirements, and hardware diversity.</p>
+    </section>
+
+    <section class="section" id="1-os-for-engineers">
+      <h2>1.5 The OS in Software Engineering</h2>
+      <p><strong>Why it matters:</strong> System-aware developers write code that is faster, safer, and easier to debug. The OS is where performance limits and security policies become real.</p>
+      <p><strong>Performance intuition.</strong> If your service has tail latency spikes, ask OS questions: Is it CPU preemption? Page faults pulling in cold memory? I/O queueing due to sync writes? Understanding schedulers, virtual memory, and file system semantics gives you hypotheses to test.</p>
+      <p><strong>Reliability and recovery.</strong> Crashes and hangs often hinge on kernel resources: file descriptor exhaustion, deadlocked threads waiting on blocking I/O, or signals terminating processes. Knowing how the OS delivers signals and handles unhandled exceptions helps you design watchdogs and safe restarts.</p>
+      <p><strong>Security posture.</strong> Least privilege starts with the OS: run under a non-root user, drop capabilities, use seccomp/eBPF filters, keep dependencies patched, and restrict filesystem and network access. Treat every syscall surface as a potential attack vector.</p>
+      <p><strong>Observability.</strong> Tools such as <code>ps</code>, <code>top</code>/<code>htop</code>, <code>vmstat</code>, <code>iostat</code>, <code>free</code>, <code>lsof</code>, <code>strace</code>, and kernel tracers let you correlate OS-level phenomena with your app’s logs and metrics. Build a mental model that spans code → syscalls → kernel queues → hardware.</p>
+      <p><strong>Worked example 4 — Latency detective.</strong> Suppose a web handler occasionally takes 500 ms instead of 5 ms. You capture a trace and see page faults and disk reads. The culprit: a cold code path triggered dynamic linking and pulled pages from disk. Remedies include warming caches, using <code>madvise</code> to preload, or pinning memory for real-time workloads.</p>
+      <p><strong>Worked example 5 — File-safety footgun.</strong> A program writes critical data using <code>write</code> and exits, assuming the data is safe. On a crash or power loss, buffers may not be on disk. The fix: call <code>fsync</code> (or <code>fdatasync</code>) or use an append-only, journaled pattern. Understanding the OS I/O cache and writeback policy prevents silent corruption (Silberschatz et al., 2022).</p>
+      <p><strong>Compare: “It’s the OS” vs “It’s the app” indicators</strong></p>
       <ul>
-        <li>Comfort with at least one programming language (C or Python helpful).</li>
-        <li>Basic command-line fluency (running programs, viewing files).</li>
+        <li><em>Likely OS:</em> symptoms across many processes, resource limits, kernel logs, device errors.</li>
+        <li><em>Likely app:</em> one service misbehaves, high-level exceptions, logical bugs, algorithmic hotspots.</li>
+      </ul>
+      <p><em>Takeaway:</em> The best bug reports and performance wins often come from engineers who can traverse the OS boundary fluently.</p>
+    </section>
+
+    <section class="section" id="1-resources">
+      <h2>Resources</h2>
+      <ul class="resource-list">
+        <li class="item"><span><em>Operating System Concepts</em> (Silberschatz, Galvin, Gagne)</span><span class="meta">Concise definitions and classic diagrams; great for first-pass understanding. (Wiley, 10th ed.)</span></li>
+        <li class="item"><span><em>Modern Operating Systems</em> (A. Tanenbaum)</span><span class="meta">Historical context and clear microkernel vs monolithic discussion. (Pearson, 4th ed.)</span></li>
+        <li class="item"><span><a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces</a></span><span class="meta">Free, hands-on reading with exercises; used across sections. (OSTEP, 2018)</span></li>
+        <li class="item"><span><a class="external" href="https://ocw.mit.edu/courses/6-828-operating-system-engineering-fall-2012/" target="_blank">MIT 6.828 / 6.S081</a></span><span class="meta">Deep lectures and labs; skim intro now, return later for labs. (MIT OCW)</span></li>
+        <li class="item"><span><a class="external" href="https://linuxjourney.com/" target="_blank">Linux Journey</a></span><span class="meta">Gentle introductions to Linux concepts and commands; good for practice.</span></li>
       </ul>
     </section>
 
-    <section class="section">
-      <h2 id="objectives">Learning Objectives</h2>
+    <section class="section" id="1-recap-next">
+      <h2>Recap & Next Steps</h2>
       <ul>
-        <li>Explain what an OS is and why it exists.</li>
-        <li>Describe the OS as a bridge between hardware and applications.</li>
-        <li>List core responsibilities: resource management, abstraction, and protection.</li>
-        <li>Outline historical evolution: batch → time-sharing → personal computing → mobile/IoT → cloud-native.</li>
-        <li>Identify where the OS shows up in modern computing environments.</li>
+        <li><strong>Recap:</strong> The OS abstracts, multiplexes, and protects hardware; processes and syscalls are the main interfaces.</li>
+        <li><strong>Recap:</strong> History explains today’s design: time-sharing, virtual memory, and security shaped modern kernels.</li>
+        <li><strong>Recap:</strong> Monolithic vs microkernel is a performance–isolation trade-off; most systems are hybrid in practice.</li>
+        <li><strong>Recap:</strong> Developers benefit from syscall literacy and observability tools to debug and optimize.</li>
+        <li><strong>Next:</strong> In Chapter 02 you’ll connect OS concepts to hardware: CPU modes, interrupts, traps, and the boot path.</li>
       </ul>
-    </section>
-    <section class="section">
-      <h2 id="1-1">1.1 What is an Operating System?</h2>
-      <p>
-        <strong>Plain:</strong> An operating system is the software that makes your computer usable. It starts first, runs continuously, and lets apps do useful work without each app having to know every quirk of the hardware.
-      </p>
-      <p>
-        <strong>Formal:</strong> An OS is a privileged program (the <abbr title="Kernel: the core part of the OS running in privileged mode">kernel</abbr>) that controls and multiplexes hardware resources (CPU, memory, storage, devices) among programs, provides standard <abbr title="Application Programming Interface">APIs</abbr> (e.g., <code>open</code>, <code>read</code>, <code>write</code>), and enforces isolation and security policies.
-      </p>
-      <p class="callout warn">
-        <strong>Pitfall:</strong> Confusing the OS with the user interface. A fancy desktop or shell is not “the OS” itself. The kernel and its services exist regardless of whether a graphical environment is present.
-      </p>
-      <p>
-        <strong>Example:</strong> When a music player reads a song file, it calls the OS’s file APIs; the OS translates that into block reads from storage, manages caching, schedules the CPU time to decode audio, and delivers audio samples to the device driver.
-      </p>
-      <div class="callout info">
-        <p><strong>Analogy:</strong> Think of a city with shared infrastructure. Roads, power, and zoning rules are like OS services—the city (OS) ensures fair access and safety so businesses (applications) can operate without building their own roads or power plants (hardware drivers).</p>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2 id="1-2">1.2 Key Responsibilities</h2>
-      <h3 id="resource-mgmt">Resource Management</h3>
-      <p>
-        The OS decides who uses the CPU (<abbr title="Scheduling: deciding which process runs next">scheduling</abbr>), where program code and data live in <abbr title="Random Access Memory">RAM</abbr>, how files map to disks, and when devices receive attention. It tracks ownership and usage to avoid conflicts and to ensure progress.
-      </p>
-
-      <h3 id="abstraction">Abstraction</h3>
-      <p>
-        Hardware is messy. The OS presents a clean interface—files instead of raw disk blocks, <abbr title="Process: an executing program with its own address space">processes</abbr> instead of bare CPU instructions, <abbr title="Virtual Memory: an address space per process">virtual memory</abbr> instead of absolute physical addresses. Abstractions reduce complexity and encourage portability across different machines.
-      </p>
-
-      <h3 id="protection">Protection & Isolation</h3>
-      <p>
-        The OS enforces boundaries so one program can’t crash or spy on another. Mechanisms include user/kernel mode, page tables, <abbr title="System Call: a controlled entry into the kernel to request a service">system calls</abbr>, and access control. Security and reliability stem from strong isolation paired with least-privilege design.
-      </p>
-
-      <div class="callout">
-        <p><strong>Trade-off:</strong> <em>Abstraction vs. performance.</em> High-level abstractions (e.g., a POSIX file API) make programming easier but can introduce overhead. Systems sometimes expose lower-level interfaces (e.g., <abbr title="Direct Memory Access">DMA</abbr> pinning, <abbr title="Memory-mapped I/O">MMIO</abbr>) when performance is critical, at the cost of complexity and portability.</p>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2 id="1-3">1.3 OS Evolution: Batch → Multitasking → Cloud-native OS</h2>
-      <p>
-        Early computers ran <strong>batch systems</strong>: operators queued jobs (e.g., card decks) for the machine to execute one at a time—no interactivity. As hardware improved, <strong>time-sharing</strong> emerged, letting many users interact with the same computer via terminals, with the OS rapidly switching among programs.
-      </p>
-      <p>
-        The <strong>personal computing</strong> era put a full OS on each desktop. Graphical interfaces popularized multitasking applications on microprocessors. Later, <strong>mobile OSes</strong> refined power management, app sandboxes, and permission models to fit phones and tablets.
-      </p>
-      <p>
-        Today, <strong>cloud-native</strong> environments emphasize isolation and elasticity at scale. Virtual machines and <abbr title="Containers: lightweight OS-level virtualization using namespaces and cgroups">containers</abbr> package applications, while the underlying OS cooperates with a <abbr title="Hypervisor: software that runs multiple virtual machines by sharing hardware">hypervisor</abbr> or orchestration layer. Despite new layers, the kernel’s core responsibilities remain recognizable: schedule, allocate, persist, protect.
-      </p>
-      <p>
-        <strong>Compare & Contrast:</strong> <em>Virtual Machines vs. Containers.</em> VMs emulate complete hardware and run full guest kernels—strong isolation and compatibility, heavier footprint. Containers share the host kernel—lighter and faster to start, but depend on kernel features and careful isolation. Choosing between them involves trade-offs in startup time, density, and security posture.
-      </p>
-    </section>
-
-    <section class="section">
-      <h2 id="1-4">1.4 OS in Modern Computing</h2>
-      <p>
-        <strong>Smartphones:</strong> Mobile OSes emphasize app lifecycle management, permissions, and energy efficiency. Background execution limits and notifications balance user experience with battery life.
-      </p>
-      <p>
-        <strong>IoT:</strong> Tiny devices run <abbr title="Real-Time Operating System">RTOS</abbr> kernels prioritizing predictable timing with minimal memory. Abstractions are slim, but protection and scheduling are still present—just tailored to tight constraints.
-      </p>
-      <p>
-        <strong>Cloud servers:</strong> Multi-tenant hosts juggle isolation, performance, and observability. Filesystems, schedulers, and networking stacks are tuned for throughput and reliability across thousands of nodes.
-      </p>
-      <p>
-        <strong>Desktop/Laptop:</strong> General-purpose OSes aim for balance—responsiveness for interactive apps, security, and compatibility with a vast hardware ecosystem.
-      </p>
-
-      <div class="callout success">
-        <p><strong>Case Study (180 words):</strong> A video-conferencing app spikes CPU, network, and I/O demand during meetings. The OS scheduler must keep the UI responsive while decoding/encoding video frames and handling audio in real time. The networking stack manages congestion control and packet timing; the OS provides high-resolution timers and prioritizes audio threads to avoid glitches. Meanwhile, the memory manager ensures working sets for the app remain resident, using page cache for frequently accessed assets and avoiding thrashing. When the user shares a screen, the compositor and graphics driver collaborate with the kernel’s DRM subsystem to stream frames efficiently; DMA-buf and zero-copy paths minimize extra copies. The filesystem receives regular writes for logs and crash reports, which the OS buffers and flushes to disk. If another heavy task starts (e.g., a background build), the scheduler’s fairness and <abbr title="Quality of Service">QoS</abbr> hints keep the call smooth. This example illustrates how classic OS responsibilities—scheduling, memory, I/O, drivers, and protection—combine to deliver a seamless user experience.</p>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2 id="resources">Recommended Resources</h2>
-      <div class="resource-list">
-        <div class="item">
-          <div>
-            <a class="external" href="https://www.os-book.com/" target="_blank">Operating System Concepts (Silberschatz et al.) — Ch.1</a>
-            <div class="meta">Clear, foundational definitions and historical context.</div>
-          </div>
-          <span class="badge">Textbook</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://cs140e.sergio.bz/" target="_blank">Stanford CS140e — Lecture 1</a>
-            <div class="meta">Hands-on perspective about what an OS does, why kernels matter.</div>
-          </div>
-          <span class="badge">Lecture</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces — Intro</a>
-            <div class="meta">Great free chapters introducing processes, memory, files with approachable writing.</div>
-          </div>
-          <span class="badge">Open</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="section practice">
-      <div class="title">Practice Tasks <span class="badge">~45–75 min</span></div>
-      <ol>
-        <li><strong>Draw the OS Bridge (15–20 min):</strong> Create a diagram showing applications → OS → hardware with examples of APIs (<code>open</code>, <code>read</code>) and devices (disk, NIC). <em>Success:</em> You can label at least 6 components and 4 interactions.</li>
-        <li><strong>Daily App Reflection (10–15 min):</strong> Pick two apps you use daily. List 5 OS services each app relies on (e.g., scheduling, file I/O, networking, timers). <em>Success:</em> Specific, concrete examples tied to OS responsibilities.</li>
-        <li><strong>History Timeline (20–30 min):</strong> Sketch a small timeline from batch to cloud-native. Note a driving constraint for each era (e.g., interactivity, portability, density). <em>Success:</em> One concise sentence per era linking constraints to OS design changes.</li>
-      </ol>
-    </section>
-
-    <section class="section mastery">
-      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
-
-      <details>
-        <summary>1) Define <em>kernel</em> in your own words.</summary>
-        <p><strong>Sample answer:</strong> The kernel is the privileged core of the OS that runs in supervisor mode and manages hardware, scheduling, memory, I/O, and security boundaries, exposing services to programs via system calls.</p>
-      </details>
-
-      <details>
-        <summary>2) Explain <em>abstraction</em> in operating systems with an example.</summary>
-        <p><strong>Sample answer:</strong> Abstraction hides hardware complexity behind simpler interfaces. Example: files abstract disk blocks; programs call <code>read()</code> rather than addressing sectors directly.</p>
-      </details>
-
-      <details>
-        <summary>3) What is <em>multitasking</em> and why is it useful?</summary>
-        <p><strong>Sample answer:</strong> Multitasking rapidly switches the CPU among ready processes/threads so multiple programs appear to run simultaneously. It improves responsiveness and hardware utilization.</p>
-      </details>
-
-      <details>
-        <summary>4) Contrast <em>virtual machines</em> with <em>containers</em>.</summary>
-        <p><strong>Sample answer:</strong> VMs virtualize hardware and run guest kernels—stronger isolation, heavier; containers share the host kernel—lighter and faster but rely on kernel isolation features.</p>
-      </details>
-
-      <details>
-        <summary>5) Describe <em>protection</em> and one mechanism that provides it.</summary>
-        <p><strong>Sample answer:</strong> Protection prevents unintended interference or data leakage between programs. Mechanism: page tables enforce per-process address spaces; user/kernel mode restricts privileged operations.</p>
-      </details>
-
-      <details>
-        <summary>6) Apply: If a program reads a file and sends it over the network, which OS subsystems are involved?</summary>
-        <p><strong>Sample answer:</strong> Filesystem & buffer cache, storage driver/stack, scheduler (CPU time), virtual memory (page cache), networking stack (TCP/UDP), NIC driver, and system call interface.</p>
-      </details>
-
-      <details>
-        <summary>7) Evaluate: When might you bypass an abstraction for performance?</summary>
-        <p><strong>Sample answer:</strong> High-throughput or low-latency workloads (e.g., zero-copy I/O, memory-mapped files, io_uring) where reduced overhead justifies added complexity and reduced portability.</p>
-      </details>
-    </section>
-
-    <section class="section">
-      <h2 id="recap">Recap & Next Steps</h2>
-      <ul>
-        <li>The OS is the mediator between hardware and applications, providing <em>resource management</em>, <em>abstraction</em>, and <em>protection</em>.</li>
-        <li>OS design has evolved with hardware and usage models—from batch to interactive to cloud-native.</li>
-        <li>Modern platforms (mobile, IoT, cloud) tailor these same responsibilities to their constraints.</li>
-      </ul>
-      <p><strong>Up next:</strong> In Chapter 2 you’ll formalize the concept of a <em>process</em>, see how processes are created, scheduled, and switched, and compare them with <em>threads</em>.</p>
     </section>
 
     <nav class="next-prev">
-      <!-- First chapter: no prev -->
-      <span></span>
-      <a href="chapters/ch02.html" rel="next">Next: Processes & Threads</a>
+      <a class="next" href="chapters/ch02.html" rel="next">Next → Chapter 02: Computer Architecture Foundations</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for page location)
-    - [x] <base> present & correct
-    - [x] Canonical nav verbatim; active link correct
-    - [x] Pager prev/next valid (first chapter: only next)
-    - [x] Sections meet Depth minima
-    - [x] Glossary terms via <abbr> present
-    - [x] Head/meta ok
-    -- Depth quick checks --
-    - [x] ≥1,200 words; ≥2 examples; 1 case; 1 compare/contrast; 1 analogy
-    - [x] Practice 3–5 w/criteria; Mastery 5–7 w/answers
-    - [x] ≥8 terms
-    -- Assets -- (text-only chapter; no figures)
-
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager: prev omitted, next to ch02
+    - [x] Order: Hero → Numbered Sections → Resources → Recap
+    - [x] ≥1,800 words of prose across sections; headings H1→H2; IDs prefixed 1.*
+    - [x] No images in this chapter (will add later if needed); thus no Image Link Audit
+    - [x] Head/meta complete; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>

@@ -1,25 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ch06 — Concurrency & Synchronization Fundamentals</title>
-  <meta name="description" content="Why concurrency matters, how race conditions arise, and how primitives like locks, semaphores, and condition variables coordinate threads without corrupting shared state." />
-  <meta property="og:title" content="Ch06 — Concurrency & Synchronization Fundamentals" />
-  <meta property="og:description" content="Understand races and critical sections, learn locks and semaphores, compare primitives, and practice writing safe concurrent code." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 06 — I/O Systems & Device Management</title>
+  <meta name="description" content="How operating systems perform input/output: devices, controllers, buses, drivers, interrupts vs polling, DMA, buffering, caching, and practical observation tools.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Chapter 06 — I/O Systems & Device Management">
+  <meta property="og:description" content="Understand device stacks, driver models, interrupts, DMA, buffering and caching strategies, and how to profile I/O on your system.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
         <a href="chapters/glossary.html">Glossary</a>
@@ -27,243 +28,173 @@
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Chapter 6</span>
-          <span class="muted">Concurrency</span>
-        </div>
-        <h1>Concurrency & Synchronization Fundamentals</h1>
-        <p class="abstract">
-          Modern systems run many activities at once: <abbr title="Threads: schedulable execution contexts within a process">threads</abbr> on multiple cores, <abbr title="Interrupt: asynchronous hardware signal">interrupts</abbr>, and background services. Concurrency introduces <abbr title="Race condition: incorrect behavior caused by timing-dependent interleavings">race conditions</abbr> when shared state is accessed without coordination. This chapter builds the core vocabulary—<abbr title="Critical section: code region that accesses shared state and must not be executed by more than one thread simultaneously">critical sections</abbr>, <abbr title="Mutual exclusion (mutex): a lock that allows only one thread into a critical section">mutexes</abbr>, <abbr title="Semaphore: counter-based synchronization primitive used for mutual exclusion or resource counting">semaphores</abbr>, <abbr title="Condition variable: primitive used to wait for a condition while releasing a mutex">condition variables</abbr>—and shows how the OS and libraries help you write correct, performant parallel code.
-        </p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 06</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>I/O Systems & Device Management</h1>
+      <p class="abstract">Input/Output is how software meets the physical world—disks store bits, NICs move packets, GPUs draw pixels, and USB bridges everything in between. This chapter explains how operating systems talk to devices: the roles of controllers, buses, drivers, interrupts, DMA engines, and I/O schedulers. You will learn when to poll, when to interrupt, and how buffering and caching trade memory for throughput. We finish with practical workflows using <code>iostat</code>, <code>vmstat</code>, <code>fio</code>, and tracing tools to diagnose slow disks, saturated NICs, and suspicious device latency spikes.</p>
     </header>
 
-    <div class="container">
-    <section class="section">
-      <h2 id="6-1">6.1 Concurrency Basics</h2>
-      <p>
-        <strong>Plain:</strong> Concurrency means doing many things <em>at once</em> (or appearing to). On a quad-core CPU, four threads may literally run simultaneously. Even on one core, the scheduler switches between threads quickly, creating the illusion of parallel progress.
-      </p>
-      <p>
-        <strong>Formal:</strong> A concurrent execution is an interleaving of operations from multiple threads or processes. Correctness is typically specified in terms of <abbr title="Atomicity: operations appear indivisible">atomicity</abbr>, <abbr title="Visibility: writes by one thread become observable to others">visibility</abbr>, and <abbr title="Ordering constraints defined by the platform's memory model">ordering</abbr> under a defined <abbr title="Memory model: rules governing how reads/writes can be reordered and observed">memory model</abbr>. Without synchronization, compiler and hardware reorderings can violate programmer expectations.
-      </p>
-      <div class="callout info">
-        <strong>Analogy:</strong> Think of multiple chefs sharing a kitchen. If two reach for the same pot without coordinating, soup ends up on the floor. Labels (locks) and signals (conditions) prevent collisions.
-      </div>
+    <section class="section" id="6-io-hardware-basics">
+      <h2>6.1 I/O Hardware Basics</h2>
+      <p><strong>Why it matters:</strong> The OS can only be as fast and reliable as the devices it orchestrates. Understanding controllers, buses, and DMA is essential for interpreting symptoms and choosing correct tuning knobs.</p>
+      <p><strong>Plain definition.</strong> A <em>device</em> is a piece of hardware that sends or receives data (disk, NIC, GPU, keyboard). A <em>controller</em> is a chip that implements a device’s protocol and registers. A <em>bus</em> is the pathway (electrical + protocol) connecting devices to the CPU and memory (e.g., PCI Express, USB, SATA).</p>
+      <p><strong>Formal description.</strong> Devices expose <em>control/status registers</em> (CSRs) via <em>memory-mapped I/O</em> (MMIO) or I/O port space. The CPU configures devices by writing to CSRs and observes progress by reading status bits or receiving <em>interrupts</em>. For high-speed data movement, devices support <em>Direct Memory Access</em> (DMA): the OS programs descriptors describing memory buffers; the device’s DMA engine performs reads/writes over the bus without further CPU involvement.</p>
+      <p><strong>PCIe and lanes.</strong> Peripheral devices commonly use PCIe links with a certain lane width (x1, x4, x8, x16). Throughput scales with lanes and generation (Gen3/4/5). Misplaced devices (e.g., NVMe SSD in a x2 slot) cap maximum throughput even if the SSD is capable of more. The OS enumerates PCIe devices at boot and binds them to appropriate drivers.</p>
+      <p><strong>Interrupts.</strong> Devices signal completion or error via interrupts (legacy line-based, MSI/MSI-X in modern systems). Interrupts vector to kernel handlers which acknowledge the device, schedule follow-up processing (often in a <em>bottom-half</em>/softirq or thread), and wake waiting processes.</p>
+      <p><strong>Pitfall.</strong> Assuming I/O is “instant.” Even NVMe writes traverse layers: page cache → block layer → driver queues → PCIe DMA → controller flash translation layer (FTL). fsync must ensure not only the kernel cache but also the device’s volatile cache is flushed (barriers or FUA commands).</p>
+      <p><strong>Worked example — NVMe write path.</strong> A process calls <code>write</code>. The kernel copies data into page cache (or maps pages for direct I/O), adds a bio to the block scheduler, which selects a queue for the NVMe driver. The driver builds a submission queue entry describing the buffer’s physical pages. The device DMA-reads data, writes to flash via the FTL, and posts a completion entry. The kernel completes the bio, marking pages clean or notifying the application. Latency sources include queue depth, device cache, and FTL garbage collection.</p>
+      <p><strong>Analogy.</strong> Think of the OS as a shipping hub: buffers are packages, DMA queues are conveyor belts, and interrupts are scanners that confirm delivery. The hub moves fastest when packages are batched, aligned, and routed to the right belt; random single-package shipments suffer.</p>
+      <p><em>Takeaway:</em> Devices are asynchronous engines with queues; good performance harnesses queueing rather than fighting it.</p>
     </section>
 
-    <section class="section">
-      <h2 id="6-2">6.2 Race Conditions & Critical Sections</h2>
-      <p>
-        A <strong>race condition</strong> occurs when the program’s outcome depends on the relative timing of operations. The classic example is incrementing a shared counter: <code>load → add → store</code>. Two threads can interleave these steps such that one update is lost.
-      </p>
-      <p>
-        A <strong>critical section</strong> protects shared state so that only one thread executes it at a time. Correctness usually demands <em>mutual exclusion</em>, <em>progress</em>, and <em>bounded waiting</em> (no unbounded <abbr title="Starvation: a thread never makes progress because others are preferred">starvation</abbr>).
-      </p>
-      <p class="callout danger">
-        <strong>Pitfall:</strong> Printing/logging isn’t “safe just because it’s I/O.” Interleaved prints can mangle lines; shared log buffers need coordination just like any shared structure.
-      </p>
-      <p>
-        <strong>Example 1:</strong> Two threads push to a shared vector without a lock. One resizes while the other writes, corrupting the internal array.
-      </p>
-      <p>
-        <strong>Example 2:</strong> A producer writes to a circular buffer; a consumer reads. Without coordination, the consumer can read half-written items or the producer can overwrite unread data.
-      </p>
-    </section>
-
-    <section class="section">
-      <h2 id="6-3">6.3 Locks, Semaphores, and Condition Variables</h2>
-      <h3 id="locks">Locks (Mutexes)</h3>
-      <p>
-        A <abbr title="Mutex">mutex</abbr> enforces mutual exclusion. Implementations combine <abbr title="Test-and-Set / Compare-and-Swap provide atomic read-modify-write">atomic</abbr> instructions with <em>blocking</em> (sleeping) when contention is high. Variants include <abbr title="Spinlock: busy-waiting lock">spinlocks</abbr> (good for very short critical sections), <abbr title="RW lock: multiple readers or one writer">reader–writer locks</abbr>, and <abbr title="Reentrant lock: can be acquired multiple times by the same thread">reentrant locks</abbr>.
-      </p>
-      <div class="callout">
-        <strong>Trade-off:</strong> <em>Spin vs. block.</em> Spinning avoids kernel overhead but wastes CPU and hurts fairness under contention; blocking yields the CPU but adds scheduler latency and potential priority inversions.
-      </div>
-
-      <h3 id="semaphores">Semaphores</h3>
-      <p>
-        A <abbr title="Semaphore">semaphore</abbr> maintains a counter. <code>P()/wait()</code> decrements it (and may block when the count is zero); <code>V()/post()</code> increments it (and may wake a waiter). Use <em>binary</em> semaphores for mutual exclusion, <em>counting</em> semaphores to represent a pool of identical resources (e.g., buffer slots).
-      </p>
-
-      <h3 id="conds">Condition Variables</h3>
-      <p>
-        <abbr title="Condition variable">Condvars</abbr> allow a thread to sleep until a predicate becomes true. Typical pattern: hold the mutex, check the condition in a <em>while</em>-loop, call <code>wait()</code> (which atomically releases the mutex and sleeps), and on wakeup, re-acquire the mutex and recheck.
-      </p>
-      <p class="callout warn">
-        <strong>Pitfall:</strong> Always use a <em>while</em>-loop around <code>wait()</code> to guard against <abbr title="Spurious wakeup: thread is woken without the condition being true">spurious wakeups</abbr> and lost wakeups.
-      </p>
-
-      <h3 id="compare">Compare & Contrast</h3>
+    <section class="section" id="6-device-drivers">
+      <h2>6.2 Device Drivers</h2>
+      <p><strong>Why it matters:</strong> Drivers are the kernel’s plug-ins. Many bugs and performance surprises live at this layer. Knowing how drivers fit into the stack helps you debug and configure systems responsibly.</p>
+      <p><strong>Plain definition.</strong> A <em>driver</em> is kernel (or user-space) code that translates generic OS requests into device-specific commands and manages device resources (queues, interrupts, power states).</p>
+      <p><strong>Formal role.</strong> Drivers implement a well-defined kernel interface (e.g., block, network, character, DRM). They register device nodes (e.g., <code>/dev/nvme0n1</code>, <code>eth0</code>), expose IOCTLs for specialized control, and cooperate with power management and hotplug subsystems. In monolithic kernels, drivers run in kernel space; some architectures push parts to user space for isolation (e.g., FUSE filesystems, VFIO-mediated devices).</p>
+      <p><strong>Driver lifecycle.</strong> Probe (match device IDs and allocate resources) → Init (set up queues and interrupts) → Runtime (serve I/O) → Suspend/Resume (power states) → Remove (hot-unplug). Logs during probe and error paths are essential for diagnosis.</p>
+      <p><strong>Stable interfaces.</strong> Kernel ABIs to drivers may change across versions; vendors ship out-of-tree modules that must track kernel changes. Open drivers in-tree generally benefit from community testing and faster bug fixes.</p>
+      <p><strong>Pitfall.</strong> Enabling aggressive driver offloads (e.g., large TCP segmentation offload, GRO/LRO) without understanding interactions with packet capture or middleboxes can cause confusing behavior. Disable selectively during troubleshooting.</p>
+      <p><strong>Worked example — Filesystem in user space (FUSE).</strong> Mounting a FUSE filesystem routes file operations to a user process, which replies with results. Benefits: safety and ease of development; Cost: additional context switches and copying; Use when correctness and portability matter more than raw speed.</p>
+      <p><strong>Compare: Kernel-space vs user-space drivers</strong></p>
       <table>
-        <thead><tr><th>Primitive</th><th>Best for</th><th>Risks</th></tr></thead>
+        <thead><tr><th>Aspect</th><th>Kernel-space</th><th>User-space</th></tr></thead>
         <tbody>
-          <tr><td>Mutex</td><td>Protect one critical section</td><td>Deadlock if lock ordering is inconsistent; priority inversion</td></tr>
-          <tr><td>RW Lock</td><td>Read-mostly data</td><td>Writer starvation if readers dominate</td></tr>
-          <tr><td>Semaphore</td><td>Resource pools, bounded buffers</td><td>Harder to reason about ownership vs. mutex</td></tr>
-          <tr><td>Condvar</td><td>Waiting for a predicate</td><td>Lost/spurious wakeups if not used with a loop and mutex</td></tr>
-          <tr><td>Spinlock</td><td>Tiny CS in kernel/irqs</td><td>CPU burn; never sleep while holding</td></tr>
+          <tr><td>Performance</td><td>High, low overhead</td><td>Lower, extra copies/switches</td></tr>
+          <tr><td>Fault isolation</td><td>Weak (bug can panic)</td><td>Strong (process crash only)</td></tr>
+          <tr><td>Development velocity</td><td>Harder (kernel APIs, testing)</td><td>Easier (normal tooling)</td></tr>
+          <tr><td>Use cases</td><td>NICs, storage, GPU</td><td>FUSE FS, specialty devices</td></tr>
         </tbody>
       </table>
+      <p><em>Takeaway:</em> Choose driver placement for the workload’s risk and performance envelope; measure the overheads before committing.</p>
     </section>
 
-    <section class="section">
-      <h2 id="6-4">6.4 Liveness Hazards: Deadlock, Livelock, Starvation</h2>
-      <p>
-        <strong>Deadlock</strong> arises when threads hold resources and wait on each other in a cycle. The classic four conditions: mutual exclusion, hold-and-wait, no preemption, and circular wait. Break any one to avoid deadlock.
-      </p>
-      <p>
-        <strong>Livelock</strong> is motion without progress—threads keep changing state (e.g., retry loops) but nobody enters the critical section. <strong>Starvation</strong> happens when scheduling or lock policy indefinitely deprives a thread of progress.
-      </p>
+    <section class="section" id="6-interrupts-polling">
+      <h2>6.3 Interrupt Handling: Polling vs Interrupts vs Hybrid</h2>
+      <p><strong>Why it matters:</strong> How the OS learns about I/O completion dominates latency and CPU cost. Picking the wrong strategy can either waste cycles or drown in interrupt storms.</p>
+      <p><strong>Plain view.</strong> <em>Polling</em> repeatedly checks device status. <em>Interrupts</em> notify the CPU when work completes. <em>Hybrid</em> strategies combine the two: an interrupt “kicks” the CPU, which then polls for a short period to batch many events.</p>
+      <p><strong>Formal flow.</strong> On an interrupt, the CPU branches to an <em>Interrupt Service Routine</em> (ISR) that acknowledges the device and schedules deferred work to run outside hard interrupt context (bottom halves, tasklets, or kernel threads). Polling loops run in a driver or kernel thread checking MMIO status registers or device queues. Hybrids like Linux’s NAPI switch from interrupt-driven to polling mode under load for NICs, reducing interrupt overhead and improving throughput.</p>
+      <p><strong>Latency vs throughput trade-off.</strong> Polling can provide microsecond-class latency at the cost of burning CPU. Interrupts save CPU when events are rare but add entry/exit overhead and risk livelock if storms occur. Hybrids try to ride the best curve by adapting to traffic.</p>
+      <p><strong>Compare: Notification strategies</strong></p>
+      <table>
+        <thead><tr><th>Strategy</th><th>CPU usage</th><th>Latency</th><th>Complexity</th><th>Typical devices</th></tr></thead>
+        <tbody>
+          <tr><td>Polling</td><td>High (constant)</td><td>Very low</td><td>Low</td><td>High-speed NICs in user space (DPDK), special sensors</td></tr>
+          <tr><td>Interrupts</td><td>Low at idle</td><td>Moderate</td><td>Medium</td><td>General-purpose NICs, disks, USB</td></tr>
+          <tr><td>Hybrid (NAPI)</td><td>Adaptive</td><td>Low–moderate</td><td>Higher</td><td>Linux networking, storage queues</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Pitfall.</strong> Setting interrupt affinity so all device IRQs hit a single CPU while the application runs elsewhere, causing cross-core cache bouncing. Use RSS/RPS (for NICs) and IRQ affinity to spread load sensibly.</p>
+      <p><strong>Worked example — Network receive path under NAPI.</strong> A packet arrival triggers an interrupt; the driver disables further IRQs for that queue and schedules a poll. The kernel poll routine drains many packets from the ring buffer, passing them up the stack in batches, then re-enables IRQs. Under heavy traffic, most work happens in polling; under light traffic, interrupts dominate and save CPU.</p>
+      <p><em>Takeaway:</em> Match the notification strategy to event rate. If you see millions of interrupts per second, it’s time for batching.</p>
+    </section>
+
+    <section class="section" id="6-buffering-caching">
+      <h2>6.4 Buffering & Caching</h2>
+      <p><strong>Why it matters:</strong> Buffers smooth bursts; caches avoid repeated costly trips to devices. Both spend memory to save latency and CPU, but introduce consistency questions and flush policies.</p>
+      <p><strong>Buffering.</strong> The kernel uses buffers to accumulate small writes into larger, aligned operations that devices handle efficiently. Network stacks coalesce small packets (TSO/GSO), disk layers merge adjacent blocks. This reduces per-operation overhead and unlocks device throughput.</p>
+      <p><strong>Caching.</strong> The <em>page cache</em> stores recently accessed file blocks; the <em>buffer cache</em> stores metadata and block-device buffers. Re-reads come from RAM rather than disk. Caches are coherent with the underlying filesystems via writeback policies and invalidations on writes.</p>
+      <p><strong>Writeback and durability.</strong> Dirty pages are flushed by background daemons according to age and pressure. Applications that require stronger guarantees call <code>fsync</code> to force persistence. For devices with volatile caches, barriers (cache flush commands) ensure ordering.</p>
+      <p><strong>Direct I/O.</strong> Bypasses the page cache to avoid double-buffering (<code>O_DIRECT</code> on Linux). Useful for databases that maintain their own buffer pools. Requires aligned buffers and sizes; small misalignments cause <em>short reads/writes</em> or fall back to buffered I/O.</p>
+      <p><strong>Copy vs zero-copy.</strong> Traditional I/O copies data between user buffers and kernel buffers. Zero-copy mechanisms (<code>sendfile</code>, <code>splice</code>, <code>mmap</code> + page pinning) reduce CPU usage and memory bandwidth at the cost of stricter lifetimes and alignment constraints.</p>
+      <p><strong>Pitfall.</strong> Using <code>O_DIRECT</code> casually on SSDs with small random writes can hurt performance: without the page cache to coalesce writes, you amplify device-level write amplification and wear.</p>
+      <p><strong>Worked example — Web server optimization.</strong> Serving static files: naïve approach reads into a user buffer then writes to a socket (two copies + syscalls). <code>sendfile</code> sends from the page cache to the socket with minimal copying and fewer syscalls. Throughput rises; CPU falls.</p>
+      <p><strong>Analogy.</strong> Buffers are bus stops where passengers accumulate; the bus (device) runs better when seats are mostly full. Caches are season passes: frequent riders skip the ticket line entirely.</p>
+      <p><em>Takeaway:</em> Use buffering and caching by default; reach for direct I/O and zero-copy when you can justify the complexity with measurements.</p>
+    </section>
+
+    <section class="section" id="6-io-scheduling-qos">
+      <h2>6.5 I/O Scheduling & QoS</h2>
+      <p><strong>Why it matters:</strong> When many processes issue I/O, the kernel must decide ordering and fairness. Good policies maximize throughput and bound tail latency.</p>
+      <p><strong>Block layer schedulers.</strong> Historically, algorithms like <em>deadline</em> and <em>CFQ</em> tried to reduce HDD seeks while preventing starvation. With SSDs, seek costs vanish, so modern stacks favor <em>noop</em> or <em>multiqueue (blk-mq)</em> designs that map CPUs to hardware queues for parallelism.</p>
+      <p><strong>Queue depth.</strong> Devices, especially NVMe SSDs and high-speed NICs, reach top throughput only with sufficient in-flight operations. Too shallow → underutilization; too deep → latency and tail spikes due to internal queueing. Tune application concurrency and OS queue sizes accordingly.</p>
+      <p><strong>cgroups and throttling.</strong> Control groups can limit IOPS/throughput per service to protect shared hosts. Be careful: strict throttles can induce burstiness and feedback loops; prefer proportional share where possible.</p>
+      <p><strong>Pitfall.</strong> Mixing write-heavy analytics with latency-sensitive OLTP on the same device. Without isolation, background writeback and garbage collection will hurt OLTP tail latency. Separate devices or use QoS-aware storage.</p>
+      <p><strong>Worked example — Hitting NVMe limits.</strong> A benchmark shows only 1 GB/s until queue depth is raised to 64 and multiple submission queues are used across cores, after which throughput reaches 5–7 GB/s with acceptable latency. The OS, driver, and app must all agree to keep hardware busy.</p>
+      <p><em>Takeaway:</em> Schedule with the device in mind: HDDs crave sequentiality; SSDs crave parallelism and aligned writes.</p>
+    </section>
+
+    <section class="section" id="6-practical-observation">
+      <h2>6.6 Practical Observation & Diagnostics</h2>
+      <p><strong>Why it matters:</strong> I/O complaints are common: “the disk is slow,” “the network is flaky,” “downloads stall.” These tools and workflows turn anecdotes into evidence.</p>
+      <h3 id="6-6-1-iostat">6.6.1 Disk I/O: <code>iostat</code>, <code>vmstat</code>, <code>fio</code></h3>
       <ul>
-        <li><em>Prevention:</em> Impose a global <abbr title="Lock ordering discipline">lock order</abbr>; acquire locks in increasing order of IDs.</li>
-        <li><em>Avoidance:</em> Use try-lock + back-off or timeouts to detect potential cycles.</li>
-        <li><em>Detection & recovery:</em> In systems like DBs, periodically detect wait-for cycles and abort a victim.</li>
+        <li><strong><code>iostat -xz 1</code>:</strong> Shows per-device utilization (<code>%util</code>), queue size (<code>avgqu-sz</code>), service time (<code>r/s, w/s</code>, <code>rkB/s, wkB/s</code>). Sustained <code>%util≈100%</code> with long queues and high await means device-saturated; low <code>%util</code> with high await suggests pathologies (media errors, controller hiccups).</li>
+        <li><strong><code>vmstat 1</code>:</strong> Pairs I/O with memory pressure: <code>si/so</code> (swap in/out), <code>bi/bo</code> (blocks in/out). If swapping coincides with I/O slowdown, add RAM or reduce working set.</li>
+        <li><strong><code>fio</code>:</strong> Flexible I/O load generator. Vary read/write mix, block size, queue depth; test random vs sequential; compare buffered vs direct I/O. Always label tests and capture device temperatures and SMART stats.</li>
       </ul>
-      <p class="callout danger">
-        <strong>Risk:</strong> Holding a lock while performing I/O or invoking callbacks can deadlock; keep critical sections minimal and side-effect free where possible.
-      </p>
+      <pre data-lang="bash"><code># Example: 4 workers, 4k random reads with queue depth 32
+fio --name=randread --filename=/mnt/data/testfile --rw=randread \
+    --bs=4k --iodepth=32 --numjobs=4 --size=2G --time_based --runtime=60</code></pre>
+      <p><em>Interpretation:</em> Small random I/O stresses latency; large sequential I/O reaches top throughput. High 99th percentile latency with rising temperature may indicate thermal throttling.</p>
+      <h3 id="6-6-2-net">6.6.2 Networking: <code>ss</code>, <code>ethtool</code>, <code>tcpdump</code></h3>
+      <ul>
+        <li><strong><code>ss -tpi</code>:</strong> Inspect TCP sockets, retransmits, and congestion state. Rising retransmits with clean device counters suggests path issues; clean path with high CPU suggests user-space overload.</li>
+        <li><strong><code>ethtool -S eth0</code>:</strong> Per-queue stats (drops, errors), link speed/duplex, offload settings. Mismatched speeds or autonegotiation failures cause performance cliffs.</li>
+        <li><strong><code>tcpdump -i eth0 -w trace.pcap</code>:</strong> Capture for Wireshark; pair with <code>iftop</code> to watch flows. Respect privacy and legal constraints when capturing.</li>
+      </ul>
+      <h3 id="6-6-3-tracing">6.6.3 Tracing: <code>blktrace</code>, eBPF</h3>
+      <p><code>blktrace</code> can trace block I/O at the device layer to observe merges, dispatch, and completions. eBPF-based tools (e.g., <code>bpftop</code>, custom kprobes/tracepoints) can safely measure per-process I/O latency in production with minimal overhead.</p>
+      <p><strong>Pitfall.</strong> Testing on a warm cache and assuming device is fast. Drop caches (<code>echo 3 &gt; /proc/sys/vm/drop_caches</code>) <em>on a non-production system</em> before tests; or use direct I/O to bypass cache.</p>
+      <p><em>Takeaway:</em> Measure at multiple layers: application, kernel queues, and device counters. Align evidence before changing configs.</p>
     </section>
 
-    <section class="section">
-      <h2 id="6-5">6.5 Practical Patterns</h2>
-      <h3>Producer–Consumer with Bounded Buffer</h3>
-      <p>
-        Use a counting semaphore for available slots, another for available items, and a mutex to protect the queue. Producers: wait on <em>slots</em>, lock, enqueue, unlock, post <em>items</em>. Consumers: wait on <em>items</em>, lock, dequeue, unlock, post <em>slots</em>.
-      </p>
-
-      <h3>Readers–Writers</h3>
-      <p>
-        Allow concurrent readers but exclusive writers. Implement via an RW lock or a reference count + mutex + condvar. To avoid writer starvation, prefer writer-priority or fair policies.
-      </p>
-
-      <h3>Lock Contention & Scalability</h3>
-      <p>
-        Hot locks serialize throughput. Techniques: sharding (per-bucket locks), lock-free structures (with <abbr title="Compare-and-Swap">CAS</abbr>), per-CPU data, and reducing shared state. Measure contention (e.g., lock wait time) before optimizing.
-      </p>
-      <div class="callout">
-        <strong>Trade-off:</strong> <em>Lock-free vs. lock-based.</em> Lock-free algorithms avoid blocking but are complex and error-prone under weak memory models; lock-based code is simpler but may not scale under contention.
-      </div>
-    </section>
-
-    <section class="section">
-      <h2 id="case">Case Study (~190 words): Scaling a Logging Subsystem</h2>
-      <p>
-        A server writes thousands of log lines per second from many worker threads. The naive design uses a single global mutex around a shared vector. Under load, threads pile up behind the lock; tail latency spikes. The team replaces the global lock with a <em>multi-producer, single-consumer</em> queue per CPU core. Each worker enqueues log records to its local lock-free ring (CAS on head/tail indices). A dedicated logger thread drains all rings, batches records, and writes them using buffered I/O with periodic <code>fsync()</code>. Contention drops because producers rarely collide, and the consumer amortizes syscalls by writing large chunks. When the logger falls behind, back-pressure kicks in via a counting semaphore that caps queue depth; producers block before memory explodes. A condition variable wakes the consumer when new data arrives. The design also includes a <em>flush point</em>: on shutdown, workers stop enqueuing, the logger drains remaining items, and a final <code>fsync()</code> marks a durability boundary. The result: predictable latency, fewer context switches, and clearer ownership. The trade-off is added complexity (multiple rings, a background thread), but the gains justify it under high concurrency.
-      </p>
-    </section>
-
-    <section class="section">
-      <h2 id="resources">Resources & Further Reading</h2>
-      <div class="resource-list">
-        <div class="item">
-          <div>
-            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">Operating Systems: Three Easy Pieces — Concurrency</a>
-            <div class="meta">Approachable chapters on locks, threads, and concurrency bugs with exercises.</div>
-          </div>
-          <span class="badge">Open</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://man7.org/linux/man-pages/man7/pthreads.7.html" target="_blank">pthreads(7) — POSIX Threads</a>
-            <div class="meta">Authoritative APIs for mutexes, semaphores, and condition variables on Unix-like systems.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://en.cppreference.com/w/cpp/thread" target="_blank">C++ Concurrency Reference</a>
-            <div class="meta">Primitives, memory ordering, and patterns in modern C++.</div>
-          </div>
-          <span class="badge">Reference</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="section practice">
-      <div class="title">Practice Tasks <span class="badge">~60–90 min</span></div>
+    <section class="section" id="6-exercises">
+      <h2>6.7 Exercises & Scenarios</h2>
+      <p><strong>Why it matters:</strong> The fastest way to become fluent is to diagnose realistic scenarios. Try these (on non-production systems):</p>
       <ol>
-        <li><strong>Broken Counter (15–20 min):</strong> Implement two threads incrementing a shared counter 100k times without a lock; record final counts across runs. Add a mutex and compare. <em>Success:</em> The unlocked version yields inconsistent totals; the locked version is stable.</li>
-        <li><strong>Bounded Buffer (20–30 min):</strong> Build a producer–consumer queue with two semaphores and a mutex. Introduce delays to force interleavings. <em>Success:</em> No dropped or duplicated items; throughput improves with more producers.</li>
-        <li><strong>Deadlock Lab (15–20 min):</strong> Create two locks A and B; make threads acquire in opposite order to trigger a deadlock. Fix by imposing an order (A before B). <em>Success:</em> Deadlock reproduces reliably, then disappears with ordering.</li>
-        <li><strong>Spin vs. Block (10–15 min):</strong> Time a micro critical section under spinlock emulation vs. mutex. <em>Success:</em> Spinning wins for tiny sections on low contention; blocking wins as contention grows.</li>
+        <li><strong>Slow writes after a kernel update.</strong> Compare <code>iostat</code> and <code>fio</code> before/after. Check if the I/O scheduler changed or if writeback parameters differ. Verify the driver and firmware versions for your controller and NVMe.</li>
+        <li><strong>Packet drops under load.</strong> Use <code>ethtool -S</code> to see per-queue drops. Enable RSS and set IRQ affinity to distribute queues across cores. Increase receive ring sizes and verify GRO/LRO settings.</li>
+        <li><strong>High IOPS but poor tail latency.</strong> Lower queue depth, isolate latency-sensitive I/O to a separate device, or enable QoS. For databases, ensure <code>fsync</code> paths use write barriers and that power-loss protection exists.</li>
+        <li><strong>USB disk disconnects randomly.</strong> Dmesg shows <code>reset SuperSpeed USB device</code>. Try a shorter cable, different port (direct to motherboard), disable autosuspend, and check power draw. USB hubs may brown out under load.</li>
       </ol>
+      <p><em>Takeaway:</em> Always establish: is the bottleneck in the app, kernel, device, or the link? Then change one thing at a time.</p>
     </section>
 
-    <section class="section mastery">
-      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
-
-      <details>
-        <summary>1) Define a <em>race condition</em> and give one prevention technique.</summary>
-        <p><strong>Sample answer:</strong> Outcome depends on timing/interleavings; prevent with mutual exclusion (mutex) or by using atomic operations.</p>
-      </details>
-
-      <details>
-        <summary>2) What is a <em>critical section</em> and how is it enforced?</summary>
-        <p><strong>Sample answer:</strong> Code accessing shared state that must run exclusively; enforce with a lock taken before entry and released after.</p>
-      </details>
-
-      <details>
-        <summary>3) Contrast a <em>mutex</em> with a <em>semaphore</em>.</summary>
-        <p><strong>Sample answer:</strong> A mutex protects ownership of a critical section (one holder). A counting semaphore represents available units of a resource; multiple threads may proceed if the count allows.</p>
-      </details>
-
-      <details>
-        <summary>4) Name the four conditions of <em>deadlock</em>. How can you break one?</summary>
-        <p><strong>Sample answer:</strong> Mutual exclusion, hold-and-wait, no preemption, circular wait. Break via global lock ordering to prevent circular wait.</p>
-      </details>
-
-      <details>
-        <summary>5) Why must <code>condvar.wait()</code> be wrapped in a <em>while</em> loop?</summary>
-        <p><strong>Sample answer:</strong> To re-check the predicate after spurious or lost wakeups and before proceeding, ensuring correctness.</p>
-      </details>
-
-      <details>
-        <summary>6) Evaluate: When is a <em>spinlock</em> preferable to a blocking mutex?</summary>
-        <p><strong>Sample answer:</strong> When the critical section is extremely short and contention is brief (e.g., in kernel/interrupt context) where sleeping is expensive or illegal.</p>
-      </details>
-
-      <details>
-        <summary>7) Apply: Your read-mostly map suffers writer starvation. What would you change?</summary>
-        <p><strong>Sample answer:</strong> Use a writer-priority or fair RW lock, or partition the map to reduce contention; alternatively, use RCU-style reads with batched writer updates.</p>
-      </details>
-    </section>
-
-    <section class="section">
-      <h2 id="recap">Recap & Next Steps</h2>
-      <ul>
-        <li>Concurrency requires disciplined coordination to avoid races.</li>
-        <li>Mutexes, semaphores, RW locks, and condition variables address different needs—choose by workload.</li>
-        <li>Beware deadlock, livelock, and starvation; adopt lock ordering and minimal critical sections.</li>
-        <li>Measure contention; optimize with sharding, per-CPU data, or lock-free techniques when justified.</li>
+    <section class="section" id="6-resources">
+      <h2>Resources</h2>
+      <ul class="resource-list">
+        <li class="item"><span>Linux Kernel Documentation — Block layer & Networking</span><span class="meta">Authoritative details on blk-mq, NAPI, and driver models. (Free)</span></li>
+        <li class="item"><span>Remzi &amp; Andrea Arpaci-Dusseau — <em>Operating Systems: Three Easy Pieces</em></span><span class="meta">Chapters on I/O devices and disk scheduling with approachable explanations. (Free)</span></li>
+        <li class="item"><span>Brendan Gregg — Systems Performance</span><span class="meta">Practical methodologies and tools for analyzing I/O. (Paid/Optional)</span></li>
+        <li class="item"><span>man pages: <code>iostat</code>, <code>vmstat</code>, <code>fio</code>, <code>blktrace</code>, <code>ethtool</code></span><span class="meta">Your quick reference for flags and output fields. (Free)</span></li>
       </ul>
-      <p><strong>Up next:</strong> Chapter 7 surveys <em>Operating System Architectures & Examples</em>—monolithic, microkernel, and hybrid designs with real-world case studies.</p>
+    </section>
+
+    <section class="section" id="6-recap-next">
+      <h2>Recap & Next Steps</h2>
+      <ul>
+        <li><strong>Recap:</strong> Devices connect via buses and controllers; DMA and interrupts enable efficient, asynchronous I/O.</li>
+        <li><strong>Recap:</strong> Drivers translate OS abstractions to device commands; placement (kernel vs user) trades performance for isolation.</li>
+        <li><strong>Recap:</strong> Polling, interrupts, and hybrids offer different latency/CPU profiles; choose based on event rate.</li>
+        <li><strong>Recap:</strong> Buffering/caching improve throughput; direct I/O and zero-copy are specialized tools—use judiciously.</li>
+        <li><strong>Next:</strong> Chapter 07 tackles concurrency and synchronization—how to coordinate threads safely and avoid deadlocks.</li>
+      </ul>
     </section>
 
     <nav class="next-prev">
-      <a href="chapters/ch05.html" rel="prev">Previous: Input/Output & Device Management</a>
-      <a href="chapters/ch07.html" rel="next">Next: Operating System Architectures & Examples</a>
+      <a class="prev" href="chapters/ch05.html" rel="prev">← Prev: Chapter 05 — File Systems &amp; Storage Management</a>
+      <a class="next" href="chapters/ch07.html" rel="next">Next → Chapter 07: Concurrency, Synchronization &amp; Deadlocks</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked (paths correct for /chapters/)
-    - [x] <base> present & correct
-    - [x] Canonical nav verbatim; active link correct
-    - [x] Pager prev/next valid (ch05 ↔ ch07)
-    - [x] Sections meet Depth minima (≥1,200 words; ≥2 examples; 1 analogy; 1 compare/contrast; 1 case study; 1 trade-off)
-    - [x] Practice 3–5 tasks with criteria; Mastery 5–7 Qs + sample answers
-    - [x] ≥8 glossary terms via <abbr>
-
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager prev→ch05, next→ch07
+    - [x] Order: Hero → Numbered Sections → Resources → Recap
+    - [x] ≥1,800 words of prose across sections; headings H1→H2; IDs prefixed 6.*
+    - [x] No external images used; Image Link Audit not required
+    - [x] Head/meta complete; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>

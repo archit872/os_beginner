@@ -1,25 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ch05 — Input/Output & Device Management</title>
-  <meta name="description" content="Device abstraction, interrupts, buffering and caching, and the role of device drivers in bridging hardware and software." />
-  <meta property="og:title" content="Ch05 — Input/Output & Device Management" />
-  <meta property="og:description" content="Understand how the OS abstracts devices, handles interrupts, buffers I/O, and uses device drivers to manage peripherals." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 05 — File Systems & Storage Management</title>
+  <meta name="description" content="How operating systems name, organize, and persist data: file and directory semantics, disk layout, mounting, allocation, and practical workflows on Linux.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Chapter 05 — File Systems & Storage Management">
+  <meta property="og:description" content="Learn files, directories, metadata, journaling, allocation, ext4/NTFS/XFS/Btrfs trade-offs, and safe mount/repair workflows.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
         <a href="chapters/glossary.html">Glossary</a>
@@ -27,170 +28,170 @@
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Chapter 5</span>
-          <span class="muted">I/O</span>
-        </div>
-        <h1>Input/Output & Device Management</h1>
-        <p class="abstract">
-          An operating system must interact with a wide variety of devices: keyboards, disks, displays, and networks. To do so, it abstracts devices, manages <abbr title="Interrupt: hardware signal that requests CPU attention">interrupts</abbr>, coordinates <abbr title="Buffer: temporary memory storage for I/O data">buffers</abbr>, and delegates specifics to <abbr title="Device Driver: kernel module controlling a hardware device">device drivers</abbr>. This chapter builds intuition for how user-level read/write requests become hardware actions.
-        </p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Chapter 05</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>File Systems & Storage Management</h1>
+      <p class="abstract">Files outlive processes. In this chapter you will learn the core ideas behind naming, organizing, and persisting data. We start from the developer’s view—files and directories, permissions and paths—then peel back the layers to see on-disk structures, allocation strategies, journaling, and integrity checks. You will compare ext4, NTFS, XFS, and Btrfs at a practical level, and you will walk through safe, reversible Linux workflows for partitioning, formatting, mounting, inspecting, and repairing storage. By the end you will know how to reason about metadata, choose a filesystem for a workload, and avoid common data-loss footguns.</p>
     </header>
 
-    <div class="container">
-    <section class="section">
-      <h2 id="5-1">5.1 Device Abstraction</h2>
-      <p>
-        Devices differ widely—some block-oriented (disks), others character-oriented (keyboards). The OS presents a unified interface: open, read, write, ioctl. The <abbr title="Virtual File System: abstraction layer unifying different filesystems and devices">VFS</abbr> makes disks, pipes, and sockets appear similar, enabling composability.
-      </p>
-      <div class="callout info">
-        <strong>Analogy:</strong> Think of devices as foreign appliances with different plugs. The OS provides universal sockets so applications don’t need custom adapters.
-      </div>
-      <p>
-        <strong>Compare & Contrast:</strong> <em>Character devices</em> stream bytes (keyboard, serial port). <em>Block devices</em> provide random-access blocks (HDD, SSD). The kernel optimizes scheduling differently: minimizing latency for character input vs. batching for throughput on block devices.
-      </p>
+    <section class="section" id="5-file-concepts">
+      <h2>5.1 File Concepts</h2>
+      <p><strong>Why it matters:</strong> Files are the universal abstraction for persistent data. Getting their semantics right—especially ordering, durability, and permissions—prevents corruption and security incidents.</p>
+      <p><strong>Plain definition.</strong> A <em>file</em> is a named collection of bytes. A <em>directory</em> maps names to files (or other directories). The OS exposes operations like create, open, read, write, rename, and delete, plus metadata queries (size, timestamps, owner, permissions).</p>
+      <p><strong>Formal definition.</strong> In POSIX-like systems, a file object is identified by an <em>inode</em> (index node) containing metadata (owner UID/GID, mode bits, size, timestamps, link count, block pointers or extents). A filename is an entry in a directory that maps a name to an inode. Multiple directory entries can point to the same inode (hard links). Processes access files via <em>file descriptors</em>, which reference open-file table entries tracking offsets and flags.</p>
+      <p><strong>Metadata and data.</strong> Metadata describes the file (permissions, times, block locations); data is the file’s content. Some operations are metadata-only (e.g., <code>chmod</code>, <code>chown</code>); others modify both (e.g., append).</p>
+      <p><strong>Paths and namespaces.</strong> Absolute paths start at the root (<code>/</code>). Relative paths are resolved against a working directory. A <em>mount</em> operation grafts one filesystem’s root onto a directory within another, creating a single, unified namespace from multiple devices or network shares.</p>
+      <p><strong>Permissions.</strong> Unix mode bits encode read/write/execute for owner, group, and others, along with sticky/setuid/setgid special bits. ACLs (access control lists) allow finer-grained rules. On Windows, NTFS uses DACLs/SACLs with inheritance; POSIX compatibility layers translate where possible.</p>
+      <p><strong>Durability semantics.</strong> A successful <code>write</code> does not necessarily mean “on disk.” The OS page cache buffers writes; data may sit in memory or device write-back caches. <code>fsync</code>/<code>fdatasync</code> force flushing for durability. <code>rename</code> is often used for atomic updates: write to a temp file, <code>fsync</code> file, then <code>rename</code> over the old name and <code>fsync</code> the directory.</p>
+      <p><strong>Pitfall.</strong> Writing a file and then immediately reading it from another process expecting to see the new content. Without coordinating flushes and ordering (e.g., <code>fsync</code> file and directory), the other process may observe stale data after a crash.</p>
+      <p><strong>Worked example — Atomic configuration update.</strong> To update <code>/etc/app.conf</code> safely: write to <code>.app.conf.tmp</code>, <code>fsync</code> the temp file, <code>rename</code> to <code>app.conf</code>, then <code>fsync</code> the containing directory. On journaling file systems that log metadata (<em>ordered</em> or <em>journal</em> modes), this guarantees either old or new file appears after a crash, never a half-written one.</p>
+      <p><strong>Analogy.</strong> A file is a book in a library; its <em>inode</em> is the catalog card with details and shelf locations. A directory is the shelf index. Renaming a book changes where it’s listed, not the book itself; throwing away the last index card (link) “loses” the book to users even if the pages still exist until the librarian reclaims the space.</p>
+      <p><strong>Compare: Regular files vs special files</strong></p>
+      <table>
+        <thead><tr><th>Type</th><th>Examples</th><th>Backed by</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Regular</td><td>Text, binaries</td><td>Disk blocks</td><td>Seekable byte streams</td></tr>
+          <tr><td>Directory</td><td><code>/home</code>, <code>/etc</code></td><td>Metadata + name→inode entries</td><td>Special operations (<code>readdir</code>)</td></tr>
+          <tr><td>Symbolic link</td><td>Shortcut</td><td>Path string</td><td>Resolved at lookup</td></tr>
+          <tr><td>Device</td><td><code>/dev/sda</code>, <code>/dev/null</code></td><td>Driver interface</td><td>Char vs block devices</td></tr>
+          <tr><td>FIFO/Socket</td><td>Pipes, UNIX sockets</td><td>Kernel buffers</td><td>IPC endpoints</td></tr>
+        </tbody>
+      </table>
+      <p><em>Takeaway:</em> Understand which operations touch metadata vs data, and how durability is achieved, to avoid surprises under crashes or power loss.</p>
     </section>
 
-    <section class="section">
-      <h2 id="5-2">5.2 Interrupts and Traps</h2>
-      <p>
-        <strong>Interrupts</strong> are hardware signals that preempt the CPU to handle urgent events (e.g., a network packet arrival). A small handler (<abbr title="Interrupt Service Routine: first-level code run in response to an interrupt">ISR</abbr>) runs in kernel mode, acknowledging the device and queuing work for deferred processing. <strong>Traps</strong>, by contrast, are synchronous signals from the CPU (e.g., divide by zero, system calls).
-      </p>
-      <div class="callout warn">
-        <strong>Pitfall:</strong> Writing long ISRs. Handlers must be minimal to avoid blocking other interrupts; heavy work is deferred to <abbr title="Bottom Half: deferred kernel execution context for interrupt work">bottom halves</abbr> or kernel threads.
-      </div>
-      <p>
-        <strong>Example:</strong> A NIC receives packets. The ISR copies descriptors, then schedules a kernel thread to process packets into the networking stack.
-      </p>
+    <section class="section" id="5-directory-structures">
+      <h2>5.2 Directory Structures</h2>
+      <p><strong>Why it matters:</strong> Directories define the human and programmatic organization of data. Their performance characteristics—lookup, creation, deletion, and rename—impact application latency and backup/restore tools.</p>
+      <p><strong>Plain definition.</strong> A directory is a table mapping names to inodes. Implementations vary: linear lists, hashed buckets, or trees (B-trees) for scalable lookup and insertion.</p>
+      <p><strong>Formal definition.</strong> A directory entry contains a filename, its length, type, and the inode number. Modern filesystems use <em>hashed</em> directories or <em>balanced trees</em> to keep operations near O(1) or O(log n) as counts grow. Some support <em>case-insensitive</em> or <em>normalized</em> lookups with Unicode rules; others are strictly bytewise.</p>
+      <p><strong>Hierarchy and mounts.</strong> The unified namespace means directories can be mount points. Mounting a new filesystem at <code>/mnt/data</code> hides the previous contents of that directory until it’s unmounted.</p>
+      <p><strong>Hard vs symbolic links.</strong> <em>Hard links</em> add another directory name pointing to the same inode; deletion only removes that name and decrements link count. <em>Symbolic links</em> are separate objects containing a path string; if the target moves, the symlink may break.</p>
+      <p><strong>Pitfall.</strong> Deleting an open-but-unlinked file. Processes that still have the file open can continue reading/writing; the storage space is only reclaimed when the last file descriptor closes. This is useful for temporary files but can hide disk usage.</p>
+      <p><strong>Worked example — Large directory tuning.</strong> Storing millions of small files in one directory can degrade performance. Filesystems with directory hashing (ext4’s <em>htree</em>, XFS’s B-trees) perform better, but you can also shard names (e.g., first two hex digits as subdirectories) to distribute entries. Backup tools and <code>readdir</code> consumers will thank you.</p>
+      <p><strong>Analogy.</strong> A directory is like a phone book. Early ones were linear lists; modern ones are like a well-indexed contact app with fast search. Sharding into subdirectories is like grouping contacts by initial to keep lists short and responsive.</p>
+      <p><em>Takeaway:</em> The directory is not just a container; it is a data structure whose scaling behavior affects your app.</p>
     </section>
 
-    <section class="section">
-      <h2 id="5-3">5.3 Buffering and Caching</h2>
-      <p>
-        Buffers smooth speed mismatches between producers and consumers. For instance, a keyboard buffer accumulates keystrokes until the CPU reads them. Disk write buffers collect writes and flush them in batches, improving throughput.
-      </p>
-      <p>
-        The <abbr title="Buffer Cache: kernel-managed memory holding recently accessed disk blocks">buffer cache</abbr> and <abbr title="Page Cache: unified cache of file data in RAM">page cache</abbr> reduce device traffic. They also enable read-ahead and delayed write-back, at the cost of possible data loss on crashes.
-      </p>
-      <div class="callout">
-        <strong>Trade-off:</strong> <em>Performance vs. durability.</em> Write-back caching improves speed but risks data loss; write-through ensures safety but slows throughput.
-      </div>
-    </section>
-
-    <section class="section">
-      <h2 id="5-4">5.4 Device Drivers in Action</h2>
-      <p>
-        Device drivers are kernel modules providing the glue between abstract interfaces and hardware specifics. They register operations with the kernel (read, write, ioctl) and respond to interrupts from their devices.
-      </p>
-      <p>
-        Linux, for example, maintains loadable kernel modules. Drivers run in privileged mode—bugs can crash the system. Thus, code quality and isolation are paramount. Some OSes support <abbr title="User-space Driver Framework: drivers run outside the kernel for safety">user-mode drivers</abbr> at performance cost.
-      </p>
-      <div class="callout success">
-        <p><strong>Case Study (~180 words):</strong> A USB storage device is inserted. The USB subsystem enumerates it, the kernel loads the <code>usb-storage</code> driver, which speaks the <abbr title="SCSI: Small Computer System Interface, a standard command set for storage devices">SCSI</abbr> protocol over USB. The driver registers a block device node (<code>/dev/sdb</code>). The VFS can now mount a filesystem from it. When the user copies a file, the VFS translates the request to block operations; the block layer batches requests; the driver sends SCSI commands; the USB controller performs DMA to transfer data. Completion interrupts inform the driver, which updates request queues. Meanwhile, the page cache ensures smooth reads/writes. If the user yanks the stick mid-write, the driver and filesystem must handle errors and possibly mark the device read-only. This shows the delicate interplay: plug-and-play, protocol translation, buffering, and error recovery all mediated by the OS driver model.</p>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2 id="resources">Resources & Further Reading</h2>
-      <div class="resource-list">
-        <div class="item">
-          <div>
-            <a class="external" href="https://docs.kernel.org/driver-api/" target="_blank">Linux Kernel Driver API Docs</a>
-            <div class="meta">Practical references for writing drivers and handling interrupts safely.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank">OSTEP — I/O and Devices</a>
-            <div class="meta">Textbook chapters covering I/O stacks, interrupts, and buffering.</div>
-          </div>
-          <span class="badge">Open</span>
-        </div>
-        <div class="item">
-          <div>
-            <a class="external" href="https://man7.org/linux/man-pages/man4/console.4.html" target="_blank">Linux Console Device Man Page</a>
-            <div class="meta">Example of a character device interface exposed in Unix.</div>
-          </div>
-          <span class="badge">Docs</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="section practice">
-      <div class="title">Practice Tasks <span class="badge">~45–60 min</span></div>
+    <section class="section" id="5-disk-management">
+      <h2>5.3 Disk Management</h2>
+      <p><strong>Why it matters:</strong> Filesystems need block devices to live on. Partitioning and formatting determine how capacity is presented and what reliability/performance features you can use.</p>
+      <p><strong>Plain definition.</strong> <em>Partitioning</em> splits a disk into logical regions. <em>Formatting</em> writes a filesystem’s metadata structures onto a partition. <em>Mounting</em> attaches that filesystem into the directory tree. <em>RAID</em> and LVM add layers for redundancy and flexibility.</p>
+      <p><strong>Formal elements.</strong> Disks expose a linear array of logical block addresses (LBAs). Partition tables (MBR or GPT) describe regions. A filesystem expects a block device with a sector size (often 512 B or 4 KiB), and aligns its own blocks (commonly 4 KiB) and allocation groups to match device geometry for performance.</p>
+      <p><strong>Alignment and performance.</strong> Misaligned partitions cause writes to span device physical blocks, doubling I/O. Modern tools align GPT partitions by default, but legacy setups can suffer. SSDs prefer sequential, aligned writes to reduce write amplification; filesystems with <em>log-structured</em> or <em>journaling</em> behavior help.</p>
+      <p><strong>TRIM/Discard.</strong> For SSDs, informing the device which blocks are no longer in use (discard) improves wear leveling. Many filesystems support online discard or periodic <code>fstrim</code>.</p>
+      <p><strong>Safe workflow (Linux).</strong></p>
       <ol>
-        <li><strong>Device List (10–15 min):</strong> Explore <code>/dev</code>. Categorize entries as block vs. character. <em>Success:</em> You can distinguish at least three of each and describe their roles.</li>
-        <li><strong>Interrupt Tracing (15–20 min):</strong> Use <code>cat /proc/interrupts</code> on Linux to see IRQ counts. <em>Success:</em> You can identify which devices generate the most interrupts.</li>
-        <li><strong>Buffer Effects (15–20 min):</strong> Write a program that writes a file without <code>fsync()</code> and then with <code>fsync()</code>. Simulate a crash. <em>Success:</em> You can explain what data persisted and why.</li>
+        <li>Identify devices: <code>lsblk -f</code>, <code>blkid</code>.</li>
+        <li>Create a GPT partition: <code>parted /dev/sdb -- mklabel gpt mkpart primary ext4 1MiB 100%</code>.</li>
+        <li>Format: <code>mkfs.ext4 -L data /dev/sdb1</code> (or <code>mkfs.xfs</code>, <code>mkfs.btrfs</code>).</li>
+        <li>Create a mount point: <code>mkdir -p /mnt/data</code>.</li>
+        <li>Mount: <code>mount -o noatime /dev/sdb1 /mnt/data</code>.</li>
+        <li>Persist: add a line to <code>/etc/fstab</code> using UUID from <code>blkid</code>.</li>
       </ol>
+      <p><strong>Pitfall.</strong> Mounting a filesystem read-write after crashes without a journal replay or check. Use <code>fsck</code> (when appropriate) or mount with <code>norecovery</code>/<code>ro</code> first to inspect.</p>
+      <p><strong>Worked example — Growing storage with LVM.</strong> Create a volume group from two SSDs, carve a logical volume, format with XFS, and mount. Later, add a third SSD and extend the logical volume and filesystem online (XFS grows online). This flexibility reduces downtime and avoids risky manual data copies.</p>
+      <p><em>Takeaway:</em> Treat storage like code deployments: plan, align, test mounts read-only, then enable writes and monitoring.</p>
     </section>
 
-    <section class="section mastery">
-      <div class="title">Mastery Check <span class="badge">Self-graded</span></div>
-
-      <details>
-        <summary>1) What is the role of the VFS in device management?</summary>
-        <p><strong>Sample answer:</strong> Provides a uniform interface so different filesystems and devices look alike to applications, enabling portability and composability.</p>
-      </details>
-
-      <details>
-        <summary>2) Contrast interrupts and traps.</summary>
-        <p><strong>Sample answer:</strong> Interrupts are asynchronous signals from hardware; traps are synchronous events from the CPU or software.</p>
-      </details>
-
-      <details>
-        <summary>3) Why use buffers in I/O?</summary>
-        <p><strong>Sample answer:</strong> To smooth speed mismatches, batch small requests, reduce device overhead, and improve throughput.</p>
-      </details>
-
-      <details>
-        <summary>4) What risk arises from write-back caching?</summary>
-        <p><strong>Sample answer:</strong> Data loss on crash/power failure because updates may still be in volatile buffers.</p>
-      </details>
-
-      <details>
-        <summary>5) Apply: How does a USB storage device become accessible under <code>/dev</code>?</summary>
-        <p><strong>Sample answer:</strong> Enumeration loads the driver, registers a block device node, allowing mounting via the VFS.</p>
-      </details>
+    <section class="section" id="5-filesystem-implementations">
+      <h2>5.4 File System Implementations</h2>
+      <p><strong>Why it matters:</strong> Implementations embody trade-offs among reliability, performance, features, and tooling. Choosing the wrong one can impose invisible costs for years.</p>
+      <p><strong>Plain overview.</strong> ext4 is the conservative default on many Linux distros; XFS excels at parallel throughput and large files; Btrfs offers snapshots and checksums; NTFS dominates Windows with rich ACLs and alternate data streams; FAT/exFAT offer broad device compatibility with limited features.</p>
+      <p><strong>Formal mechanisms.</strong> Modern filesystems use <em>extents</em> (contiguous runs) instead of individual block pointers for space efficiency and fewer seeks. <em>Journaling</em> logs metadata (and sometimes data) updates to guarantee atomicity and crash recovery. Some employ <em>copy-on-write</em> (CoW) trees (Btrfs, ZFS) for snapshots and checksumming. Allocation strategies (bitmaps, B-trees) and delayed allocation influence fragmentation and write amplification.</p>
+      <p><strong>Journaling modes (ext4).</strong> <em>Ordered</em> (default): journal metadata; data blocks are flushed to disk before the metadata commit that exposes them. <em>Writeback:</em> metadata only, data may hit disk after metadata—risks old data in newly allocated blocks after crash. <em>Journal:</em> both data and metadata journaled, safest but slowest.</p>
+      <p><strong>XFS.</strong> Emphasizes parallelism with per-AG (allocation group) structures and delayed allocation. Great for large files, high throughput, and parallel writes. Strong online growth support.</p>
+      <p><strong>Btrfs.</strong> CoW B-trees for all metadata and data, built-in checksums, snapshots/subvolumes, send/receive, and RAID in filesystem. Powerful but sensitive to free space fragmentation and requires maintenance (balance, scrub) for best performance.</p>
+      <p><strong>NTFS.</strong> B-tree indexed directories, journaling (metadata), rich ACLs, compression, and alternate data streams. Requires specific driver support on non-Windows OSes for full features.</p>
+      <p><strong>Compare: Common filesystems</strong></p>
+      <table>
+        <thead><tr><th>FS</th><th>Strengths</th><th>Weaknesses</th><th>Best for</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>ext4</td><td>Mature, predictable, good tooling</td><td>Limited advanced features</td><td>General-purpose Linux</td><td>Modes: ordered/writeback/journal</td></tr>
+          <tr><td>XFS</td><td>Parallel I/O, large files, online grow</td><td>Small-file metadata ops slower vs ext4</td><td>Media, logs, big data</td><td>Prefers well-aligned storage</td></tr>
+          <tr><td>Btrfs</td><td>Snapshots, checksums, subvolumes</td><td>Performance sensitive to fullness</td><td>Workstations, light servers needing snapshots</td><td>Use regular scrub/balance</td></tr>
+          <tr><td>NTFS</td><td>ACLs, compression, stability on Windows</td><td>Limited support on some OSes</td><td>Windows systems</td><td>Alternate data streams</td></tr>
+          <tr><td>FAT/exFAT</td><td>Ubiquitous device support</td><td>No permissions, journaling, or hard links</td><td>Cameras, removable media</td><td>Simple, but fragile</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Pitfall.</strong> Assuming snapshots equal backups. CoW snapshots protect against logical errors or quick rollback but are not offsite and do not protect against device loss or bit-rot unless paired with redundancy and scrubbing.</p>
+      <p><strong>Worked example — Crash consistency with journaling.</strong> Write a program that appends to a log and <code>fsync</code>s the file but not the directory. After a simulated crash (power cut or VM kill), the file may contain the new data, but the directory entry may not point to it if the rename wasn’t persisted. Journaling of metadata (and fsync of the directory) fixes this.</p>
+      <p><strong>Worked example — Snapshots for safe upgrades (Btrfs/ZFS).</strong> Before upgrading an application, take a snapshot of <code>/var/lib/app</code>. If the upgrade corrupts data, rollback by switching the active subvolume/dataset. Add a periodic scrub to detect and repair bit-rot using checksums and mirrors.</p>
+      <p><em>Takeaway:</em> Choose the simplest filesystem that meets your durability and feature needs; complexity has an operational cost.</p>
     </section>
 
-    <section class="section">
-      <h2 id="recap">Recap & Next Steps</h2>
-      <ul>
-        <li>OS abstracts diverse devices via a common interface.</li>
-        <li>Interrupts handle asynchronous events; traps handle synchronous signals.</li>
-        <li>Buffers and caches improve performance but affect durability.</li>
-        <li>Device drivers bridge abstract APIs and hardware details.</li>
+    <section class="section" id="5-buffer-cache-journaling">
+      <h2>5.5 Buffer Cache, Write Ordering &amp; Journaling</h2>
+      <p><strong>Why it matters:</strong> Performance stems from batching; safety stems from ordering. The buffer/page cache and journaling reconcile them.</p>
+      <p><strong>Plain view.</strong> The OS keeps recently read file blocks and pending writes in memory (page cache). Writes are marked dirty and flushed later by a background writeback daemon. Journaling writes an intent log so that, if a crash happens mid-write, the filesystem can replay to a consistent state.</p>
+      <p><strong>Formal flow.</strong> For a metadata change: (1) prepare journal entry; (2) write data blocks (ordered mode); (3) write journal; (4) mark transaction committed; (5) apply changes to main structures; (6) checkpoint and free log space. Barriers/FUA (force unit access) ensure device caches honor ordering.</p>
+      <p><strong>fsync semantics.</strong> <code>fsync(fd)</code> persists file data and relevant metadata; <code>fdatasync</code> excludes atime/mtime in some systems. <code>syncfs</code> flushes all pending changes on a mount. Applications relying on durability (databases) use careful sequences of <code>write</code>, <code>fsync</code>, and <code>rename</code> to bound loss.</p>
+      <p><strong>Pitfall.</strong> Mounting with <code>data=writeback</code> and assuming application-level checksums protect you from stale-block exposure after crashes. Ordered or full-data journaling reduces this risk at a performance cost.</p>
+      <p><strong>Analogy.</strong> Think of journaling as a checklist written in pen before you rearrange the library shelves. If the lights go out mid-task, you can re-read the checklist and finish (or undo) safely.</p>
+      <p><em>Takeaway:</em> Writeback improves throughput; journaling and explicit fsync restore correctness under failure. Know your mode.</p>
+    </section>
+
+    <section class="section" id="5-hands-on">
+      <h2>5.6 Hands-on Exercise — Inspect &amp; Mount File Systems</h2>
+      <p><strong>Why it matters:</strong> Real proficiency comes from doing. This exercise walks you through non-destructive inspection and safe mounting.</p>
+      <ol>
+        <li><strong>Inventory devices:</strong> <code>lsblk -f</code> to list devices, partitions, filesystem types, and labels.</li>
+        <li><strong>Probe a device:</strong> <code>blkid /dev/sdb1</code> shows UUID and type; use UUID in <code>/etc/fstab</code> to avoid reordering surprises.</li>
+        <li><strong>Mount read-only:</strong> <code>mount -o ro /dev/sdb1 /mnt/ro</code>; inspect <code>df -h</code>, <code>du -sh *</code>, and <code>find</code> patterns. Read logs instead of writing.</li>
+        <li><strong>Check health:</strong> ext4 → <code>tune2fs -l /dev/sdb1</code>, <code>fsck.ext4 -n /dev/sdb1</code> (no modify). XFS → <code>xfs_info</code> and <code>xfs_repair -n</code>. Btrfs → <code>btrfs scrub status</code>, <code>btrfs check --readonly</code>.</li>
+        <li><strong>Mount for use:</strong> Create <code>/mnt/data</code>, then <code>mount -o noatime,discard /dev/sdb1 /mnt/data</code> (only enable <code>discard</code> if your SSD benefits; otherwise periodic <code>fstrim</code>).</li>
+        <li><strong>Persist mount:</strong> Add to <code>/etc/fstab</code>: <code>UUID=... /mnt/data ext4 defaults,noatime 0 2</code>.</li>
+      </ol>
+      <p><strong>Safety checklist.</strong> Always have backups; prefer read-only first; verify filesystem type; consider LVM/RAID layers; test <code>fsck</code> in no-modify mode; keep kernel and tools updated for bug fixes.</p>
+      <p><strong>Worked example — Recovering from a full disk.</strong> If <code>ENOSPC</code> strikes: find top consumers with <code>du -x</code> (stay within filesystem), locate deleted-but-open files with <code>lsof | grep '(deleted)'</code>, rotate logs, and consider expanding the filesystem (XFS online grow) or moving large cold data to a different mount.</p>
+      <p><em>Takeaway:</em> Conservative, observable steps prevent accidental data loss. Practice on loopback devices before touching production disks.</p>
+    </section>
+
+    <section class="section" id="5-resources">
+      <h2>Resources</h2>
+      <ul class="resource-list">
+        <li class="item"><span><em>Operating Systems: Three Easy Pieces</em> — Files &amp; FS Implementation</span><span class="meta">Free, approachable walk from API to on-disk layout. (Free)</span></li>
+        <li class="item"><span>Linux Filesystem Hierarchy Standard</span><span class="meta">Explains expected directory layout for Linux distributions. (Free)</span></li>
+        <li class="item"><span>ext4, XFS, Btrfs documentation</span><span class="meta">Vendor/maintainer docs for tuning, repair, and features. (Free)</span></li>
+        <li class="item"><span><em>Practical File System Design</em> (McKusick et al., BSD FFS)</span><span class="meta">Classic insights into blocks, fragments, and cylinder groups. (Paid/Optional)</span></li>
+        <li class="item"><span>Windows NTFS documentation</span><span class="meta">Authoritative details on ACLs, ADS, and journaling behavior. (Free)</span></li>
       </ul>
-      <p><strong>Up next:</strong> Chapter 6 explores <em>Concurrency & Synchronization Fundamentals</em>—race conditions, critical sections, and primitives like locks and semaphores.</p>
+    </section>
+
+    <section class="section" id="5-recap-next">
+      <h2>Recap &amp; Next Steps</h2>
+      <ul>
+        <li><strong>Recap:</strong> Files consist of data and metadata; directories map names to inodes; mounts unify multiple devices under one namespace.</li>
+        <li><strong>Recap:</strong> Journaling orders updates for crash consistency; <code>fsync</code> and directory flushes are critical for durability guarantees.</li>
+        <li><strong>Recap:</strong> ext4 is a safe default; XFS for large parallel I/O; Btrfs adds snapshots and checksums; NTFS is feature-rich on Windows.</li>
+        <li><strong>Recap:</strong> Safe storage workflows begin read-only, confirm health, then mount with deliberate options and monitoring.</li>
+        <li><strong>Next:</strong> Chapter 06 moves into I/O systems and device management—drivers, interrupts vs polling, buffering, and caches.</li>
+      </ul>
     </section>
 
     <nav class="next-prev">
-      <a href="chapters/ch04.html" rel="prev">Previous: File Systems & Storage</a>
-      <a href="chapters/ch06.html" rel="next">Next: Concurrency & Synchronization Fundamentals</a>
+      <a class="prev" href="chapters/ch04.html" rel="prev">← Prev: Chapter 04 — Memory Management &amp; Virtual Memory</a>
+      <a class="next" href="chapters/ch06.html" rel="next">Next → Chapter 06: I/O Systems &amp; Device Management</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked
-    - [x] <base> correct
-    - [x] Canonical nav, active link
-    - [x] Pager prev/next valid (ch04 ↔ ch06)
-    - [x] Depth: ≥1200 words, examples, analogy, case study, trade-off
-    - [x] Practice 3+ tasks; Mastery 5 Qs+answers
-    - [x] ≥8 glossary <abbr>
-
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only)
+    - [x] Pager prev→ch04, next→ch06
+    - [x] Order: Hero → Numbered Sections → Resources → Recap
+    - [x] ≥1,800 words of prose across sections; headings H1→H2; IDs prefixed 5.*
+    - [x] No external images used; Image Link Audit not required for this chapter
+    - [x] Head/meta complete; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>

@@ -1,211 +1,645 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Glossary — Operating Systems Beginner</title>
-  <meta name="description" content="Alphabetical glossary of core operating system terms with plain definitions, formal descriptions, and concrete examples." />
-  <meta property="og:title" content="Glossary — Operating Systems Beginner" />
-  <meta property="og:description" content="Plain + formal definitions with examples to solidify OS vocabulary and mental models." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glossary — Operating Systems (Beginner)</title>
+  <meta name="description" content="Alphabetical glossary of operating systems terms with plain and formal definitions plus short examples you can apply while studying or coding.">
+  <meta name="author" content="BookBuilder">
+  <meta property="og:title" content="Glossary — Operating Systems (Beginner)">
+  <meta property="og:description" content="Concise, example-driven definitions for OS concepts: processes, threads, scheduling, virtual memory, filesystems, I/O, synchronization, and security.">
   <base href="../">
-  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/theme.css">
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- Canonical Nav (verbatim) -->
+  <!-- Canonical Top Navigation -->
   <nav class="app-nav">
-    <div class="inner container">
-      <div class="brand">OS Beginner</div>
-      <button class="toggle js-nav-toggle" aria-expanded="false">Menu</button>
-      <div class="menu">
+    <div class="container inner">
+      <div class="brand">OS Study Book</div>
+      <button class="toggle js-nav-toggle" aria-expanded="false" aria-controls="top-menu" aria-label="Toggle menu">☰ Menu</button>
+      <div id="top-menu" class="menu" role="navigation" aria-label="Primary">
         <a href="index.html">Home</a>
         <a href="chapters/appendix.html">Appendix</a>
-        <a href="chapters/glossary.html">Glossary</a>
+        <a href="chapters/glossary.html" aria-current="page">Glossary</a>
       </div>
     </div>
   </nav>
 
-  <main id="main">
-    <header class="page-hero fade-in">
-      <div class="container">
-        <div class="meta">
-          <span class="badge badge-primary">Glossary</span>
-          <span class="muted">Definitions & Examples</span>
-        </div>
-        <h1>Glossary</h1>
-        <p class="abstract">Each entry lists a <strong>Plain</strong> definition, a <strong>Formal</strong> description, a common <strong>Pitfall</strong>, and a short <strong>Example</strong>.</p>
+  <main id="main" class="container fade-in">
+    <header class="page-hero">
+      <div class="meta">
+        <span class="badge badge-primary">Glossary</span>
+        <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
+      <h1>Operating Systems Glossary</h1>
+      <p class="abstract">This glossary provides short, reliable definitions for the terms used throughout the book. For each entry you’ll find a <em>plain definition</em> you can memorize quickly, a slightly more <em>formal definition</em> that is test-ready, and a short <em>example</em> that shows how the idea appears in real systems or code.</p>
     </header>
 
-    <div class="container">
+    <!-- A -->
+    <section class="section" id="g-a">
+      <h2>A</h2>
 
-    <section class="section">
-      <h2>A–C</h2>
-      <dl class="glossary">
-        <dt><a id="abstraction"></a>Abstraction</dt>
-        <dd><strong>Plain:</strong> A simplified interface hiding complexity. <strong>Formal:</strong> A mapping from complex hardware or protocols to stable APIs. <strong>Pitfall:</strong> Assuming no overhead. <strong>Example:</strong> Files abstract disk blocks.</dd>
+      <h3 id="g-abac">Attribute-Based Access Control (ABAC)</h3>
+      <p><strong>Plain:</strong> A policy system that decides access based on attributes about the user, object, and context (like time or device), not just identity or role.</p>
+      <p><strong>Formal:</strong> Evaluates a policy predicate over attribute tuples ⟨subject, object, action, environment⟩, often using a language like XACML, to return permit/deny.</p>
+      <p><strong>Example:</strong> “Allow read if <code>user.department=="Finance"</code> and <code>device.trusted==true</code> and request time is business hours.”</p>
 
-        <dt><a id="address-space"></a>Address Space</dt>
-        <dd><strong>Plain:</strong> The range of addresses a program can use. <strong>Formal:</strong> A process’s virtual addresses mapped to physical frames. <strong>Pitfall:</strong> Thinking addresses are global. <strong>Example:</strong> 0x400000 may map to different frames in two processes.</dd>
+      <h3 id="g-abi">Application Binary Interface (ABI)</h3>
+      <p><strong>Plain:</strong> The rules that let compiled programs run on an OS: system call numbers, calling conventions, data sizes, and layout.</p>
+      <p><strong>Formal:</strong> A stable interface specifying binary-level contracts between compiled code and the OS/runtime (e.g., ELF format, SysV x86-64 calling convention).</p>
+      <p><strong>Example:</strong> A glibc built for x86-64 Linux relies on the Linux x86-64 syscall ABI; mismatches cause crashes.</p>
 
-        <dt><a id="asid"></a>ASID</dt>
-        <dd><strong>Plain:</strong> Tag for address-space entries. <strong>Formal:</strong> Address Space Identifier used by some CPUs to avoid TLB flushes on context switch. <strong>Pitfall:</strong> Confusing with PID. <strong>Example:</strong> TLB entries stay valid across switches with ASIDs.</dd>
+      <h3 id="g-acct">Accounting / Auditing</h3>
+      <p><strong>Plain:</strong> Recording who did what and when so you can prove or explain behavior later.</p>
+      <p><strong>Formal:</strong> Append-only logs of security-relevant events (auth, privilege, resource use) with time, subject, action, and object; often tamper-evident.</p>
+      <p><strong>Example:</strong> <code>sudo</code> logs a command, user, TTY, and exit status; <code>auditd</code> records denied SELinux accesses.</p>
 
-        <dt><a id="aslr"></a>ASLR</dt>
-        <dd><strong>Plain:</strong> Randomizes memory layout. <strong>Formal:</strong> Address Space Layout Randomization thwarts exploitation by varying base addresses. <strong>Pitfall:</strong> Expecting stable pointers across runs. <strong>Example:</strong> <code>malloc()</code> returns different regions each launch.</dd>
+      <h3 id="g-addrspace">Address Space</h3>
+      <p><strong>Plain:</strong> The set of memory addresses a process can use.</p>
+      <p><strong>Formal:</strong> A mapping from virtual addresses to physical frames plus permissions; enforced by the MMU and page tables per process.</p>
+      <p><strong>Example:</strong> Two processes can each map <code>0x400000</code>; the MMU translates to different physical memory, isolating them.</p>
 
-        <dt><a id="blocking"></a>Blocking</dt>
-        <dd><strong>Plain:</strong> Waiting until a resource is ready. <strong>Formal:</strong> Thread is descheduled pending an event (I/O, lock). <strong>Pitfall:</strong> Blocking while holding locks. <strong>Example:</strong> <code>read()</code> on a socket with no data.</dd>
+      <h3 id="g-alloc">Allocator</h3>
+      <p><strong>Plain:</strong> The library or kernel code that hands out and reclaims memory blocks.</p>
+      <p><strong>Formal:</strong> Maintains metadata (free lists, bins, arenas) to satisfy allocation/deallocation requests while minimizing fragmentation and contention.</p>
+      <p><strong>Example:</strong> <code>malloc</code>/<code>free</code> in user space; the kernel’s page allocator returns page-sized chunks to subsystems.</p>
 
-        <dt><a id="buffer-cache"></a>Buffer Cache / Page Cache</dt>
-        <dd><strong>Plain:</strong> RAM that holds file data. <strong>Formal:</strong> Kernel-managed cache that serves reads/writes and batches I/O. <strong>Pitfall:</strong> Assuming cache implies durability. <strong>Example:</strong> Second read of a big file is faster.</dd>
+      <h3 id="g-apparmor">AppArmor / SELinux</h3>
+      <p><strong>Plain:</strong> Kernel features that confine programs to declared permissions, even if file ownership would allow more.</p>
+      <p><strong>Formal:</strong> Mandatory Access Control systems enforcing label- or profile-based rules the kernel checks on every access (reference monitor).</p>
+      <p><strong>Example:</strong> A web server process may read <code>/var/www</code> but cannot open <code>/etc/shadow</code> due to its profile.</p>
 
-        <dt><a id="condition-variable"></a>Condition Variable</dt>
-        <dd><strong>Plain:</strong> “Wait until a thing is true.” <strong>Formal:</strong> A sync primitive used with a mutex to sleep until a predicate holds. <strong>Pitfall:</strong> Using <em>if</em> instead of <em>while</em>. <strong>Example:</strong> Consumers wait for items to appear in a queue.</dd>
-
-        <dt><a id="container"></a>Container</dt>
-        <dd><strong>Plain:</strong> Isolated app environment sharing the host kernel. <strong>Formal:</strong> OS-level virtualization (namespaces, cgroups). <strong>Pitfall:</strong> Treating as a VM. <strong>Example:</strong> A Dockerized web server.</dd>
-
-        <dt><a id="context-switch"></a>Context Switch</dt>
-        <dd><strong>Plain:</strong> CPU stops one thread and runs another. <strong>Formal:</strong> Save/restore registers, possibly switch page tables, update scheduler state. <strong>Pitfall:</strong> Ignoring TLB effects. <strong>Example:</strong> Timer preemption in Round-Robin.</dd>
-
-        <dt><a id="copy-on-write"></a>Copy-on-Write (COW)</dt>
-        <dd><strong>Plain:</strong> Don’t copy until someone writes. <strong>Formal:</strong> Shared mapping becomes private upon first write via page faults. <strong>Pitfall:</strong> Assuming deep copies after <code>fork()</code>. <strong>Example:</strong> Parent/child share pages until write.</dd>
-      </dl>
+      <h3 id="g-atomic">Atomic Operation</h3>
+      <p><strong>Plain:</strong> An operation that happens all at once with no visible intermediate state.</p>
+      <p><strong>Formal:</strong> Indivisible read–modify–write primitives (e.g., <em>compare-and-swap</em>, <em>fetch-add</em>) with specified memory ordering semantics.</p>
+      <p><strong>Example:</strong> <code>std::atomic&lt;int&gt; x; x.fetch_add(1, std::memory_order_acq_rel);</code> increments safely across threads.</p>
     </section>
 
-    <section class="section">
-      <h2>D–J</h2>
-      <dl class="glossary">
-        <dt><a id="deadlock"></a>Deadlock</dt>
-        <dd><strong>Plain:</strong> Everyone waits forever. <strong>Formal:</strong> Cycle in the wait-for graph with mutual exclusion, hold-and-wait, no preemption, circular wait. <strong>Pitfall:</strong> Nested locks without ordering. <strong>Example:</strong> A holds X, waits for Y; B holds Y, waits for X.</dd>
+    <!-- B -->
+    <section class="section" id="g-b">
+      <h2>B</h2>
 
-        <dt><a id="device-driver"></a>Device Driver</dt>
-        <dd><strong>Plain:</strong> Code that teaches the OS to talk to hardware. <strong>Formal:</strong> Kernel (or user) module implementing device-specific control paths and ISRs. <strong>Pitfall:</strong> Doing heavy work in the ISR. <strong>Example:</strong> NVMe driver submitting queues to a controller.</dd>
+      <h3 id="g-barrier">Barrier (Memory)</h3>
+      <p><strong>Plain:</strong> A fence that prevents certain instruction reorders across it.</p>
+      <p><strong>Formal:</strong> An ordering primitive that constrains the CPU/compiler so operations before the barrier become visible before operations after (acquire/release/seq_cst).</p>
+      <p><strong>Example:</strong> Publishing a pointer with a release store ensures readers who do an acquire load see fully initialized state.</p>
 
-        <dt><a id="dma"></a>DMA</dt>
-        <dd><strong>Plain:</strong> Devices copy directly to RAM. <strong>Formal:</strong> Direct Memory Access offloads data movement from the CPU. <strong>Pitfall:</strong> Not syncing caches / IOMMU mappings. <strong>Example:</strong> NIC DMA-fills receive buffers.</dd>
+      <h3 id="g-batch">Batch System</h3>
+      <p><strong>Plain:</strong> Early OS model that ran jobs sequentially from a queue with minimal interaction.</p>
+      <p><strong>Formal:</strong> A single-user, offline scheduling environment where jobs are submitted, spooled, and executed without preemption or time-sharing.</p>
+      <p><strong>Example:</strong> Punch card jobs fed to a mainframe overnight; output printed later.</p>
 
-        <dt><a id="directory"></a>Directory</dt>
-        <dd><strong>Plain:</strong> A folder of names. <strong>Formal:</strong> A mapping of names to inode numbers. <strong>Pitfall:</strong> Equating name with identity. <strong>Example:</strong> Two names (hard links) to the same inode.</dd>
+      <h3 id="g-bfs">Belady’s Anomaly</h3>
+      <p><strong>Plain:</strong> Sometimes adding more memory makes FIFO paging <em>worse</em>.</p>
+      <p><strong>Formal:</strong> For certain reference strings, increasing frames under FIFO increases the number of page faults; does not occur under stack algorithms like LRU.</p>
+      <p><strong>Example:</strong> The canonical 1,2,3,4,1,2,5,1,2,3,4,5 sequence faults more with 4 frames than with 3 under FIFO.</p>
 
-        <dt><a id="fsync"></a>fsync</dt>
-        <dd><strong>Plain:</strong> Force data to disk. <strong>Formal:</strong> System call to flush dirty blocks for an FD to stable storage. <strong>Pitfall:</strong> Forgetting to call before “commit.” <strong>Example:</strong> Database log commit.</dd>
+      <h3 id="g-boot">Bootloader</h3>
+      <p><strong>Plain:</strong> The small program that loads the kernel when the machine starts.</p>
+      <p><strong>Formal:</strong> Firmware (BIOS/UEFI) transfers control to a boot manager/loader, which locates the kernel image, sets up minimal state, and jumps to the kernel entry point.</p>
+      <p><strong>Example:</strong> GRUB loads a Linux kernel and initramfs from disk and passes kernel parameters.</p>
 
-        <dt><a id="hypervisor"></a>Hypervisor</dt>
-        <dd><strong>Plain:</strong> Software that runs VMs. <strong>Formal:</strong> VMM that multiplexes hardware among guest kernels. <strong>Pitfall:</strong> Confusing with containers. <strong>Example:</strong> KVM, VMware ESXi.</dd>
-
-        <dt><a id="inode"></a>Inode</dt>
-        <dd><strong>Plain:</strong> A file’s metadata card. <strong>Formal:</strong> Structure with owner, mode, size, timestamps, and block/extents. <strong>Pitfall:</strong> Thinking rename changes identity. <strong>Example:</strong> Hard links share an inode.</dd>
-
-        <dt><a id="interrupt"></a>Interrupt</dt>
-        <dd><strong>Plain:</strong> Hardware says “look now.” <strong>Formal:</strong> Asynchronous signal that transfers control to an ISR. <strong>Pitfall:</strong> Long ISRs blocking others. <strong>Example:</strong> NIC packet arrival IRQ.</dd>
-
-        <dt><a id="ioctl"></a>ioctl</dt>
-        <dd><strong>Plain:</strong> Special device commands. <strong>Formal:</strong> Control operations beyond read/write. <strong>Pitfall:</strong> Overusing when higher-level APIs exist. <strong>Example:</strong> Terminal mode changes.</dd>
-
-        <dt><a id="journal"></a>Journaling</dt>
-        <dd><strong>Plain:</strong> Write intent before applying. <strong>Formal:</strong> Write-ahead logging for filesystem metadata/data. <strong>Pitfall:</strong> Assuming it logs all data (mode-dependent). <strong>Example:</strong> ext4 ordered mode.</dd>
-      </dl>
+      <h3 id="g-bpf">eBPF</h3>
+      <p><strong>Plain:</strong> Safe, JIT-compiled programs the kernel can run to observe or filter events without writing kernel modules.</p>
+      <p><strong>Formal:</strong> A verified instruction set and runtime that attaches to hooks (kprobes/tracepoints/sockets), with maps for state, enabling dynamic tracing with safety guarantees.</p>
+      <p><strong>Example:</strong> A <code>bpftrace</code> script measures per-process I/O latency in production.</p>
     </section>
 
-    <section class="section">
-      <h2>K–R</h2>
-      <dl class="glossary">
-        <dt><a id="kernel"></a>Kernel</dt>
-        <dd><strong>Plain:</strong> The OS’s privileged core. <strong>Formal:</strong> Supervisor-mode code implementing processes, memory, I/O, and protection. <strong>Pitfall:</strong> Confusing GUI with kernel. <strong>Example:</strong> Linux, XNU, NT kernels.</dd>
+    <!-- C -->
+    <section class="section" id="g-c">
+      <h2>C</h2>
 
-        <dt><a id="mmap"></a>mmap</dt>
-        <dd><strong>Plain:</strong> Map files as memory. <strong>Formal:</strong> Creates virtual mappings to file-backed or anonymous pages. <strong>Pitfall:</strong> Forgetting coherency between writers/readers. <strong>Example:</strong> Zero-copy file reads.</dd>
+      <h3 id="g-cache">Cache (Page Cache)</h3>
+      <p><strong>Plain:</strong> RAM used to keep recently accessed file data to avoid disk.</p>
+      <p><strong>Formal:</strong> The OS page cache stores clean and dirty file-backed pages; writeback daemons flush dirty pages to persistent storage under policy.</p>
+      <p><strong>Example:</strong> Reading a file twice is fast the second time because data comes from the page cache, not the SSD.</p>
 
-        <dt><a id="mmu"></a>MMU</dt>
-        <dd><strong>Plain:</strong> The address translator. <strong>Formal:</strong> Memory Management Unit that walks page tables and enforces permissions. <strong>Pitfall:</strong> Ignoring TLB misses. <strong>Example:</strong> x86-64 paging hardware.</dd>
+      <h3 id="g-capabilities">Capabilities (Linux)</h3>
+      <p><strong>Plain:</strong> Small, specific powers you can give a process instead of full root.</p>
+      <p><strong>Formal:</strong> Fine-grained privileges (e.g., <code>CAP_NET_ADMIN</code>) checked by the kernel on sensitive operations; capabilities can be ambient, inheritable, or effective.</p>
+      <p><strong>Example:</strong> Grant <code>CAP_NET_BIND_SERVICE</code> so a non-root server can bind port 80.</p>
 
-        <dt><a id="mutex"></a>Mutex</dt>
-        <dd><strong>Plain:</strong> A lock for a critical section. <strong>Formal:</strong> Provides mutual exclusion with queueing/blocking. <strong>Pitfall:</strong> Holding during I/O. <strong>Example:</strong> Guarding a shared vector.</dd>
+      <h3 id="g-charblock">Character vs Block Device</h3>
+      <p><strong>Plain:</strong> Character devices stream bytes; block devices read/write fixed-size blocks and support random access.</p>
+      <p><strong>Formal:</strong> The kernel exposes device nodes for sequential (char) or buffered random-access (block) I/O with distinct driver interfaces.</p>
+      <p><strong>Example:</strong> <code>/dev/ttyS0</code> is character; <code>/dev/nvme0n1</code> is block.</p>
 
-        <dt><a id="page"></a>Page / Frame</dt>
-        <dd><strong>Plain:</strong> Fixed-size chunks of memory. <strong>Formal:</strong> Virtual pages map to physical frames via page tables. <strong>Pitfall:</strong> Confusing internal/external fragmentation. <strong>Example:</strong> 4 KiB page, 2 MiB huge page.</dd>
+      <h3 id="g-clock">Clock (Page Replacement)</h3>
+      <p><strong>Plain:</strong> A near-LRU algorithm using a circular list and reference bits.</p>
+      <p><strong>Formal:</strong> Scans frames, clearing the reference bit; evicts the first unreferenced frame found, approximating recency with O(1) per eviction.</p>
+      <p><strong>Example:</strong> Many OSes use a multi-queue or clock variant for page replacement.</p>
 
-        <dt><a id="page-fault"></a>Page Fault</dt>
-        <dd><strong>Plain:</strong> Access to a missing/forbidden page. <strong>Formal:</strong> Trap that lets the kernel map, load, or kill. <strong>Pitfall:</strong> Treating segfaults as “random.” <strong>Example:</strong> Stack guard-page hit.</dd>
+      <h3 id="g-context">Context Switch</h3>
+      <p><strong>Plain:</strong> The OS pauses one thread and resumes another.</p>
+      <p><strong>Formal:</strong> Saves CPU state (registers, PC) of the running TCB, updates scheduler data, loads the next TCB’s state, and may switch address spaces.</p>
+      <p><strong>Example:</strong> Round Robin preemption forces a context switch at the end of the time slice.</p>
 
-        <dt><a id="pid"></a>PID</dt>
-        <dd><strong>Plain:</strong> A process’s ID number. <strong>Formal:</strong> Unique identifier for kernel-managed process objects. <strong>Pitfall:</strong> Reuse across time. <strong>Example:</strong> <code>kill -TERM &lt;pid&gt;</code>.</dd>
+      <h3 id="g-cow">Copy-on-Write (COW)</h3>
+      <p><strong>Plain:</strong> Share memory until someone writes; then copy.</p>
+      <p><strong>Formal:</strong> Mark shared pages read-only; on write fault, allocate a private frame and update the page table mapping for the faulting process.</p>
+      <p><strong>Example:</strong> <code>fork()</code> uses COW so the child initially shares the parent’s pages.</p>
 
-        <dt><a id="pipe"></a>Pipe</dt>
-        <dd><strong>Plain:</strong> One-way byte tunnel. <strong>Formal:</strong> Kernel buffer with read/write ends for IPC. <strong>Pitfall:</strong> Not closing writers → no EOF. <strong>Example:</strong> <code>cmd1 | cmd2</code>.</dd>
-
-        <dt><a id="preemption"></a>Preemption</dt>
-        <dd><strong>Plain:</strong> Kernel interrupts a thread to run another. <strong>Formal:</strong> Scheduler-driven context switch on timer/priority. <strong>Pitfall:</strong> Assuming long uninterruptible CPU bursts. <strong>Example:</strong> RR quantum expiry.</dd>
-
-        <dt><a id="rwlock"></a>Reader–Writer Lock</dt>
-        <dd><strong>Plain:</strong> Many readers or one writer. <strong>Formal:</strong> Synchronization primitive with shared/exclusive modes. <strong>Pitfall:</strong> Writer starvation. <strong>Example:</strong> Protecting read-mostly maps.</dd>
-
-        <dt><a id="race"></a>Race Condition</dt>
-        <dd><strong>Plain:</strong> Outcome depends on timing. <strong>Formal:</strong> Non-serializable interleavings of shared-state operations. <strong>Pitfall:</strong> “Print debugging fixed it.” <strong>Example:</strong> Lost updates on a counter.</dd>
-      </dl>
+      <h3 id="g-cpu-mode">CPU Modes (User/Kernel)</h3>
+      <p><strong>Plain:</strong> User code can’t do dangerous things; kernel code can.</p>
+      <p><strong>Formal:</strong> Hardware privilege levels restrict privileged instructions and certain address ranges; syscalls/traps transition between modes with controlled entry/exit.</p>
+      <p><strong>Example:</strong> Only kernel mode can program the MMU or touch device registers directly.</p>
     </section>
 
-    <section class="section">
-      <h2>S–Z</h2>
-      <dl class="glossary">
-        <dt><a id="scheduler"></a>Scheduler</dt>
-        <dd><strong>Plain:</strong> Chooses who runs next. <strong>Formal:</strong> Policy + mechanism mapping runnable threads to CPUs. <strong>Pitfall:</strong> Ignoring latency vs. throughput. <strong>Example:</strong> RR, MLFQ.</dd>
+    <!-- D -->
+    <section class="section" id="g-d">
+      <h2>D</h2>
 
-        <dt><a id="segmentation"></a>Segmentation</dt>
-        <dd><strong>Plain:</strong> Variable-sized memory regions. <strong>Formal:</strong> Logical segments with base/limit; risk external fragmentation. <strong>Pitfall:</strong> Confusing with paging. <strong>Example:</strong> x86 legacy segments.</dd>
+      <h3 id="g-dac">Discretionary Access Control (DAC)</h3>
+      <p><strong>Plain:</strong> The file owner decides who else can access it.</p>
+      <p><strong>Formal:</strong> Per-object permissions and ACLs grant rights based on user/group identity; policy is at the discretion of the object’s owner.</p>
+      <p><strong>Example:</strong> <code>chmod 640 file</code> lets owner read/write and group read; others none.</p>
 
-        <dt><a id="semaphore"></a>Semaphore</dt>
-        <dd><strong>Plain:</strong> Counter that gates entry. <strong>Formal:</strong> P/V operations decrement/increment with blocking on zero. <strong>Pitfall:</strong> Misusing for ownership. <strong>Example:</strong> Bounded buffer slots.</dd>
+      <h3 id="g-deadlock">Deadlock</h3>
+      <p><strong>Plain:</strong> A standstill where threads wait on each other forever.</p>
+      <p><strong>Formal:</strong> Occurs only if mutual exclusion, hold-and-wait, no preemption, and circular wait all hold (Coffman conditions).</p>
+      <p><strong>Example:</strong> Two threads lock A then B and B then A in opposite order—neither can proceed.</p>
 
-        <dt><a id="socket"></a>Socket</dt>
-        <dd><strong>Plain:</strong> Network file descriptor. <strong>Formal:</strong> Endpoint for inter-process/network communication with protocol semantics. <strong>Pitfall:</strong> Assuming ordered/complete delivery without checking. <strong>Example:</strong> TCP stream read loops.</dd>
+      <h3 id="g-dma">Direct Memory Access (DMA)</h3>
+      <p><strong>Plain:</strong> Devices move data to/from RAM without the CPU copying every byte.</p>
+      <p><strong>Formal:</strong> The OS programs descriptors for a device’s DMA engine; the device reads/writes buffers over the bus; interrupts signal completion.</p>
+      <p><strong>Example:</strong> An NVMe SSD DMA-reads user buffers for a write request.</p>
 
-        <dt><a id="starvation"></a>Starvation</dt>
-        <dd><strong>Plain:</strong> A thread never makes progress. <strong>Formal:</strong> Scheduling/policy prevents service despite liveness elsewhere. <strong>Pitfall:</strong> Reader-priority RW locks. <strong>Example:</strong> Low-priority task never runs.</dd>
+      <h3 id="g-drm">Driver</h3>
+      <p><strong>Plain:</strong> Kernel (or user-space) code that talks to a device for the OS.</p>
+      <p><strong>Formal:</strong> Implements a device-class interface (block/net/char), manages queues and interrupts, and exposes configuration via IOCTLs or sysfs.</p>
+      <p><strong>Example:</strong> The <code>nvme</code> driver submits I/O to device queues and handles completions.</p>
+    </section>
 
-        <dt><a id="syscall"></a>System Call</dt>
-        <dd><strong>Plain:</strong> Program asks the kernel to help. <strong>Formal:</strong> Controlled entry to privileged services via ABI. <strong>Pitfall:</strong> Not checking return values. <strong>Example:</strong> <code>open</code>, <code>read</code>, <code>write</code>.</dd>
+    <!-- E -->
+    <section class="section" id="g-e">
+      <h2>E</h2>
 
-        <dt><a id="thread"></a>Thread</dt>
-        <dd><strong>Plain:</strong> A unit the scheduler runs. <strong>Formal:</strong> Execution context with registers and stack sharing the process’s address space. <strong>Pitfall:</strong> Treating as a process. <strong>Example:</strong> Web server worker threads.</dd>
+      <h3 id="g-enclave">Enclave / Trusted Execution</h3>
+      <p><strong>Plain:</strong> A protected area where code runs with memory encryption and limited host visibility.</p>
+      <p><strong>Formal:</strong> Hardware-backed isolation (e.g., SGX/SEV) that encrypts memory and restricts debug/probe access, defending against certain attackers.</p>
+      <p><strong>Example:</strong> Keeping secrets in an enclave while the rest of the app runs normally.</p>
 
-        <dt><a id="tlb"></a>TLB</dt>
-        <dd><strong>Plain:</strong> Cache of address translations. <strong>Formal:</strong> Translation Lookaside Buffer storing VA→PA mappings. <strong>Pitfall:</strong> Ignoring reach and miss penalties. <strong>Example:</strong> Large pages increase reach.</dd>
+      <h3 id="g-exec">Exec</h3>
+      <p><strong>Plain:</strong> Replace the current process image with a new program.</p>
+      <p><strong>Formal:</strong> Loads an executable, sets up a fresh address space and stack/arguments/environment, and starts at the program entry; PID remains.</p>
+      <p><strong>Example:</strong> Shell runs <code>execve("/bin/ls", ...)</code> after <code>fork()</code>.</p>
 
-        <dt><a id="trap"></a>Trap</dt>
-        <dd><strong>Plain:</strong> CPU exception into the kernel. <strong>Formal:</strong> Synchronous control transfer for faults or syscalls. <strong>Pitfall:</strong> Confusing with interrupts. <strong>Example:</strong> Divide-by-zero, <code>int 0x80</code>.</dd>
+      <h3 id="g-ext4">ext4</h3>
+      <p><strong>Plain:</strong> A widely used Linux filesystem with journaling.</p>
+      <p><strong>Formal:</strong> Extents-based allocator with ordered/writeback/data journaling modes, delayed allocation, and checksums for metadata/journal.</p>
+      <p><strong>Example:</strong> Defaults favor safety (ordered mode); <code>fsync</code> persists data and metadata updates.</p>
+    </section>
 
-        <dt><a id="uid"></a>UID/GID</dt>
-        <dd><strong>Plain:</strong> Identity and group for permissions. <strong>Formal:</strong> Security principals governing access checks. <strong>Pitfall:</strong> Running everything as root. <strong>Example:</strong> File mode checks on open.</dd>
+    <!-- F -->
+    <section class="section" id="g-f">
+      <h2>F</h2>
 
-        <dt><a id="vm"></a>Virtual Machine</dt>
-        <dd><strong>Plain:</strong> OS inside an OS. <strong>Formal:</strong> Guest kernel runs on virtual hardware provided by a hypervisor. <strong>Pitfall:</strong> Equating with containers. <strong>Example:</strong> Ubuntu VM on a Mac.</dd>
-      </dl>
+      <h3 id="g-fcntl">File Descriptor (fd)</h3>
+      <p><strong>Plain:</strong> A small integer handle for an open file, socket, or device.</p>
+      <p><strong>Formal:</strong> Index into a per-process table mapping to kernel file objects with current offset, flags, and inode/socket refs.</p>
+      <p><strong>Example:</strong> <code>read(3, buf, 4096)</code> reads from the object referenced by fd 3.</p>
+
+      <h3 id="g-fifo">FIFO (Queue) / FIFO (Paging)</h3>
+      <p><strong>Plain:</strong> In queues, first-in first-out order; in paging, evict the oldest page.</p>
+      <p><strong>Formal:</strong> Queue discipline with arrival order service; in replacement, a non-stack algorithm subject to Belady’s anomaly.</p>
+      <p><strong>Example:</strong> A simple scheduler can be FCFS (a FIFO queue); FIFO paging may fault more with extra frames.</p>
+
+      <h3 id="g-fork">Fork</h3>
+      <p><strong>Plain:</strong> Create a child process by duplicating the parent.</p>
+      <p><strong>Formal:</strong> Returns twice: once in parent with child PID, once in child with 0; typically uses copy-on-write for memory and duplicates file descriptors.</p>
+      <p><strong>Example:</strong> Shell uses <code>fork()</code> then <code>exec()</code> to run a command.</p>
+
+      <h3 id="g-fs">Filesystem</h3>
+      <p><strong>Plain:</strong> The OS’s way of naming, storing, and organizing files and directories.</p>
+      <p><strong>Formal:</strong> Provides a namespace (paths), objects (inodes), metadata, and consistency guarantees (journaling or copy-on-write), backed by block devices.</p>
+      <p><strong>Example:</strong> ext4, XFS, NTFS, and Btrfs are different filesystem designs with different trade-offs.</p>
+    </section>
+
+    <!-- G -->
+    <section class="section" id="g-g">
+      <h2>G</h2>
+
+      <h3 id="g-gdb">gdb</h3>
+      <p><strong>Plain:</strong> A debugger for stepping through programs, inspecting variables, and analyzing crashes.</p>
+      <p><strong>Formal:</strong> Attaches to or launches processes, controls execution, sets breakpoints/watchpoints, and interprets core dumps using debug symbols.</p>
+      <p><strong>Example:</strong> Use <code>bt</code> in gdb to print a stack trace after a crash.</p>
+
+      <h3 id="g-gpu">GPU</h3>
+      <p><strong>Plain:</strong> A specialized processor for graphics and data-parallel workloads.</p>
+      <p><strong>Formal:</strong> Exposed via drivers and APIs; uses DMA and command queues; often managed by kernel subsystems (DRM/KMS).</p>
+      <p><strong>Example:</strong> The OS schedules GPU command buffers similar to I/O queues.</p>
+    </section>
+
+    <!-- H -->
+    <section class="section" id="g-h">
+      <h2>H</h2>
+
+      <h3 id="g-happens">Happens-Before</h3>
+      <p><strong>Plain:</strong> A rule that says which operations are definitely seen before others.</p>
+      <p><strong>Formal:</strong> A partial order induced by program order and synchronization (locks, atomics, barriers) that forbids certain reorders and defines data race freedom.</p>
+      <p><strong>Example:</strong> Unlocking a mutex happens-before another thread’s successful lock, so writes inside the lock become visible.</p>
+
+      <h3 id="g-hypercall">Hypercall</h3>
+      <p><strong>Plain:</strong> The VM equivalent of a system call into the hypervisor.</p>
+      <p><strong>Formal:</strong> Privileged operations provided by the VMM to guests for efficient paravirtualized services.</p>
+      <p><strong>Example:</strong> A guest uses a hypercall to update its clock source or perform I/O via virtio.</p>
+    </section>
+
+    <!-- I -->
+    <section class="section" id="g-i">
+      <h2>I</h2>
+
+      <h3 id="g-inode">Inode</h3>
+      <p><strong>Plain:</strong> A file’s metadata record: type, owner, size, and where its data lives.</p>
+      <p><strong>Formal:</strong> A persistent structure with mode bits, uid/gid, timestamps, link count, and block/extents pointers; directory entries name inodes.</p>
+      <p><strong>Example:</strong> Two hard links refer to the same inode and share content.</p>
+
+      <h3 id="g-interrupt">Interrupt</h3>
+      <p><strong>Plain:</strong> A hardware signal that tells the CPU a device needs attention.</p>
+      <p><strong>Formal:</strong> Causes control transfer to an ISR; modern devices use MSI/MSI-X with per-queue vectors and interrupt affinity for scaling.</p>
+      <p><strong>Example:</strong> A NIC raises an interrupt when a packet arrives.</p>
+
+      <h3 id="g-ioctl">ioctl</h3>
+      <p><strong>Plain:</strong> A device-specific control request.</p>
+      <p><strong>Formal:</strong> A multiplexed system call for operations not covered by standard read/write semantics; argument encoding is device-defined.</p>
+      <p><strong>Example:</strong> Getting the size of a block device via <code>BLKGETSIZE64</code>.</p>
+    </section>
+
+    <!-- J -->
+    <section class="section" id="g-j">
+      <h2>J</h2>
+
+      <h3 id="g-journal">Journal (Write-Ahead Log)</h3>
+      <p><strong>Plain:</strong> A log the filesystem writes first so it can recover to a consistent state after a crash.</p>
+      <p><strong>Formal:</strong> Records intent for metadata (and sometimes data), commits atomically, and replays on mount to restore invariants.</p>
+      <p><strong>Example:</strong> ext4’s ordered mode journals metadata and writes file data before commit.</p>
+    </section>
+
+    <!-- K -->
+    <section class="section" id="g-k">
+      <h2>K</h2>
+
+      <h3 id="g-kernel">Kernel</h3>
+      <p><strong>Plain:</strong> The core OS code that runs in privileged mode.</p>
+      <p><strong>Formal:</strong> Manages processes, memory, filesystems, and devices; enforces protection; handles interrupts and system calls.</p>
+      <p><strong>Example:</strong> Linux, Windows NT, and XNU are mainstream kernels with different designs.</p>
+
+      <h3 id="g-kpti">KPTI</h3>
+      <p><strong>Plain:</strong> A mitigation that separates kernel and user page tables to reduce attack surface.</p>
+      <p><strong>Formal:</strong> Keeps kernel mappings out of user mode to mitigate certain side-channel attacks at a cost in TLB flushes.</p>
+      <p><strong>Example:</strong> Enabled by default on many kernels after speculative execution vulnerabilities.</p>
+    </section>
+
+    <!-- L -->
+    <section class="section" id="g-l">
+      <h2>L</h2>
+
+      <h3 id="g-latency">Latency vs Throughput</h3>
+      <p><strong>Plain:</strong> Latency is time per request; throughput is requests per unit time.</p>
+      <p><strong>Formal:</strong> Often inversely related but shaped by queueing; policies can favor one at the other’s expense.</p>
+      <p><strong>Example:</strong> Small RR quantum lowers latency but increases context switches, reducing throughput.</p>
+
+      <h3 id="g-lru">LRU (Least Recently Used)</h3>
+      <p><strong>Plain:</strong> Evict the page that hasn’t been used for the longest time.</p>
+      <p><strong>Formal:</strong> A stack algorithm that approximates the working set; costly to implement exactly, so OSes use approximations (clock, multi-queue).</p>
+      <p><strong>Example:</strong> A web cache evicts the least recently accessed object first.</p>
+
+      <h3 id="g-linux">Linux</h3>
+      <p><strong>Plain:</strong> A popular, open-source Unix-like kernel and ecosystem.</p>
+      <p><strong>Formal:</strong> A monolithic kernel with loadable modules, a rich driver model, and a POSIX userland.</p>
+      <p><strong>Example:</strong> Most servers and cloud instances run Linux distributions.</p>
+    </section>
+
+    <!-- M -->
+    <section class="section" id="g-m">
+      <h2>M</h2>
+
+      <h3 id="g-mac">Mandatory Access Control (MAC)</h3>
+      <p><strong>Plain:</strong> Central policy trumps file owners; the system enforces labels/types.</p>
+      <p><strong>Formal:</strong> Label-based enforcement (e.g., type enforcement) checked by a reference monitor on every access.</p>
+      <p><strong>Example:</strong> SELinux policy prevents a compromised web server from reading <code>/etc/shadow</code>.</p>
+
+      <h3 id="g-malloc">Memory Allocator</h3>
+      <p><strong>Plain:</strong> User-space library that manages heap memory for the process.</p>
+      <p><strong>Formal:</strong> Uses arenas, bins, or slab-like structures; returns blocks aligned to word/cache boundaries; may <code>mmap</code> large allocations.</p>
+      <p><strong>Example:</strong> jemalloc/tcmalloc trade memory for speed under concurrency.</p>
+
+      <h3 id="g-mmap">mmap</h3>
+      <p><strong>Plain:</strong> Map files or anonymous memory into a process’s address space.</p>
+      <p><strong>Formal:</strong> Creates virtual memory regions with permissions; file-backed mappings reflect file content; updates may be written back lazily.</p>
+      <p><strong>Example:</strong> <code>mmap</code> a large file for zero-copy reads.</p>
+
+      <h3 id="g-mlfq">MLFQ (Multi-Level Feedback Queue)</h3>
+      <p><strong>Plain:</strong> A scheduler that moves threads among queues based on behavior.</p>
+      <p><strong>Formal:</strong> Multiple priority queues with aging and per-queue quanta; I/O-bound tasks get higher priority over CPU hogs.</p>
+      <p><strong>Example:</strong> Interactive tasks stay responsive by getting short, frequent time slices.</p>
+
+      <h3 id="g-mmu">MMU (Memory Management Unit)</h3>
+      <p><strong>Plain:</strong> Hardware that turns virtual addresses into physical addresses.</p>
+      <p><strong>Formal:</strong> Walks page tables on TLB misses, enforces permissions, and raises page faults on invalid access.</p>
+      <p><strong>Example:</strong> Accessing an unmapped page triggers a fault the OS handles.</p>
+
+      <h3 id="g-monitor">Monitor</h3>
+      <p><strong>Plain:</strong> A pattern that bundles a mutex with condition variables around shared state.</p>
+      <p><strong>Formal:</strong> Provides mutual exclusion and a wait/notify mechanism with invariants captured by the monitor’s lock.</p>
+      <p><strong>Example:</strong> Java’s <code>synchronized</code> blocks implement monitors for objects.</p>
+
+      <h3 id="g-mutex">Mutex</h3>
+      <p><strong>Plain:</strong> A lock that lets only one thread at a time enter a critical section.</p>
+      <p><strong>Formal:</strong> Ensures mutual exclusion and establishes happens-before edges around protected data.</p>
+      <p><strong>Example:</strong> Protect a shared queue with a mutex during push/pop.</p>
+    </section>
+
+    <!-- N -->
+    <section class="section" id="g-n">
+      <h2>N</h2>
+
+      <h3 id="g-napi">NAPI</h3>
+      <p><strong>Plain:</strong> Linux’s hybrid network interrupt/polling strategy for high throughput.</p>
+      <p><strong>Formal:</strong> Disables IRQs after an interrupt and polls the device for a budgeted number of packets, then re-enables IRQs.</p>
+      <p><strong>Example:</strong> Reduces interrupt storms on busy NICs.</p>
+
+      <h3 id="g-ntfs">NTFS</h3>
+      <p><strong>Plain:</strong> Windows’s main filesystem with ACLs and journaling.</p>
+      <p><strong>Formal:</strong> Uses MFT records for files, supports rich security descriptors, and journals metadata.</p>
+      <p><strong>Example:</strong> File permissions are set through DACLs rather than Unix mode bits.</p>
+
+      <h3 id="g-numa">NUMA</h3>
+      <p><strong>Plain:</strong> Memory is faster when accessed from the local CPU socket than from a remote one.</p>
+      <p><strong>Formal:</strong> Non-Uniform Memory Access topology divides memory into nodes; OS schedulers and allocators aim for locality.</p>
+      <p><strong>Example:</strong> Pinning threads and using first-touch allocation improves cache locality.</p>
+    </section>
+
+    <!-- O -->
+    <section class="section" id="g-o">
+      <h2>O</h2>
+
+      <h3 id="g-os">Operating System (OS)</h3>
+      <p><strong>Plain:</strong> The software that makes hardware usable and safe for programs and users.</p>
+      <p><strong>Formal:</strong> Provides abstractions (processes, files, sockets), multiplexes resources (CPU, memory, I/O), and enforces protection and isolation.</p>
+      <p><strong>Example:</strong> Linux schedules processes, manages memory, and mediates syscalls.</p>
+
+      <h3 id="g-overcommit">Overcommit (Memory)</h3>
+      <p><strong>Plain:</strong> Promise more virtual memory than physical RAM plus swap, betting not all is used at once.</p>
+      <p><strong>Formal:</strong> The kernel defers physical allocation until first use; extreme overcommit risks the OOM killer terminating processes.</p>
+      <p><strong>Example:</strong> Mapping 10 GB anonymously on a 4 GB machine is fine until you touch too much.</p>
+    </section>
+
+    <!-- P -->
+    <section class="section" id="g-p">
+      <h2>P</h2>
+
+      <h3 id="g-pagefault">Page Fault</h3>
+      <p><strong>Plain:</strong> A trap when a process accesses a page not currently mapped.</p>
+      <p><strong>Formal:</strong> The MMU triggers a fault; the kernel resolves it by mapping a frame (possibly reading from disk) or sends a signal/error if illegal.</p>
+      <p><strong>Example:</strong> Touching a huge array the first time causes minor faults as pages are allocated.</p>
+
+      <h3 id="g-paging">Paging</h3>
+      <p><strong>Plain:</strong> Split memory into fixed-size chunks and map them on demand.</p>
+      <p><strong>Formal:</strong> Virtual memory maps pages to frames; replacement algorithms decide which frame to evict under pressure.</p>
+      <p><strong>Example:</strong> 4 KiB pages with a multi-level page table and a TLB.</p>
+
+      <h3 id="g-perf">perf</h3>
+      <p><strong>Plain:</strong> Linux’s built-in profiler for CPU and kernel events.</p>
+      <p><strong>Formal:</strong> Records sampled stacks and hardware counters; reports hot code and kernel activity.</p>
+      <p><strong>Example:</strong> <code>perf record</code> + <code>perf report</code> shows where a program spends CPU time.</p>
+
+      <h3 id="g-pid">PID / PCB</h3>
+      <p><strong>Plain:</strong> A PID identifies a process; the PCB stores its state.</p>
+      <p><strong>Formal:</strong> The Process Control Block holds registers, scheduling data, open files, and memory mappings; referenced by PID.</p>
+      <p><strong>Example:</strong> <code>/proc/&lt;pid&gt;</code> exposes a process’s state on Linux.</p>
+
+      <h3 id="g-polling">Polling</h3>
+      <p><strong>Plain:</strong> Actively check a device for completion instead of waiting for an interrupt.</p>
+      <p><strong>Formal:</strong> Loops reading device status/queues; reduces interrupt overhead at high rates but burns CPU at low rates.</p>
+      <p><strong>Example:</strong> High-speed packet I/O frameworks poll NIC rings for minimal latency.</p>
+
+      <h3 id="g-posix">POSIX</h3>
+      <p><strong>Plain:</strong> A standard set of Unix-like APIs and behaviors.</p>
+      <p><strong>Formal:</strong> IEEE 1003 specifies interfaces for files, processes, threads, and more; many systems are “POSIX-like.”</p>
+      <p><strong>Example:</strong> <code>fork/exec</code>, <code>read/write</code>, and <code>pthread_mutex</code> come from POSIX.</p>
+
+      <h3 id="g-priority">Priority Inversion</h3>
+      <p><strong>Plain:</strong> A low-priority task holds a lock needed by a high-priority task, delaying it.</p>
+      <p><strong>Formal:</strong> Can be mitigated by priority inheritance protocols that temporarily boost the holder.</p>
+      <p><strong>Example:</strong> The Mars Pathfinder famously suffered from this until a fix was applied.</p>
+
+      <h3 id="g-process">Process</h3>
+      <p><strong>Plain:</strong> A running program with its own memory and resources.</p>
+      <p><strong>Formal:</strong> An execution context with an address space, threads, file tables, and security identity.</p>
+      <p><strong>Example:</strong> Each browser tab may be a separate process for isolation.</p>
+
+      <h3 id="g-pv">Privileged Instruction</h3>
+      <p><strong>Plain:</strong> An instruction only the kernel can execute safely.</p>
+      <p><strong>Formal:</strong> Includes changing page tables, disabling interrupts, or touching device registers; fault in user mode.</p>
+      <p><strong>Example:</strong> <code>cli/sti</code> on x86 are privileged.</p>
+    </section>
+
+    <!-- Q -->
+    <section class="section" id="g-q">
+      <h2>Q</h2>
+
+      <h3 id="g-quantum">Quantum (Time Slice)</h3>
+      <p><strong>Plain:</strong> How long a thread may run before the scheduler considers switching.</p>
+      <p><strong>Formal:</strong> The interval programmed into the timer for Round Robin/MLFQ preemption; too small inflates context switches, too large hurts responsiveness.</p>
+      <p><strong>Example:</strong> 6–10 ms quanta are common teaching defaults.</p>
+    </section>
+
+    <!-- R -->
+    <section class="section" id="g-r">
+      <h2>R</h2>
+
+      <h3 id="g-race">Race Condition</h3>
+      <p><strong>Plain:</strong> Outcome depends on timing between threads.</p>
+      <p><strong>Formal:</strong> Two conflicting memory accesses not ordered by happens-before; behavior becomes undefined.</p>
+      <p><strong>Example:</strong> Lost update when two threads increment the same variable without synchronization.</p>
+
+      <h3 id="g-rbac">Role-Based Access Control (RBAC)</h3>
+      <p><strong>Plain:</strong> Grant permissions to roles, and users get permissions by being in roles.</p>
+      <p><strong>Formal:</strong> A model mapping subjects→roles→permissions, often with separation-of-duties constraints.</p>
+      <p><strong>Example:</strong> “DBA” role can backup databases; ordinary users cannot.</p>
+
+      <h3 id="g-readers">Readers–Writers Lock</h3>
+      <p><strong>Plain:</strong> Many readers can proceed; writers need exclusive access.</p>
+      <p><strong>Formal:</strong> Provides shared/exclusive modes; policies prevent starvation (writer- or reader-preference, or fair).</p>
+      <p><strong>Example:</strong> Protecting a cache that is read frequently but updated occasionally.</p>
+
+      <h3 id="g-rss">RSS (Resident Set Size)</h3>
+      <p><strong>Plain:</strong> The portion of a process’s memory currently in RAM.</p>
+      <p><strong>Formal:</strong> Sum of resident anonymous and file-backed pages mapped into the process; excludes swap and unmapped cache.</p>
+      <p><strong>Example:</strong> A big RSS with few major faults is often fine—much may be file cache.</p>
+    </section>
+
+    <!-- S -->
+    <section class="section" id="g-s">
+      <h2>S</h2>
+
+      <h3 id="g-scheduler">Scheduler</h3>
+      <p><strong>Plain:</strong> The kernel component that decides which thread runs next.</p>
+      <p><strong>Formal:</strong> Implements a policy (FCFS, SJF, SRTF, RR, MLFQ) using ready queues and timer interrupts for preemption.</p>
+      <p><strong>Example:</strong> A short interactive task gets priority over long CPU-bound jobs.</p>
+
+      <h3 id="g-seccomp">seccomp</h3>
+      <p><strong>Plain:</strong> Filter which system calls a process may make.</p>
+      <p><strong>Formal:</strong> A kernel feature that applies BPF filters to syscalls, returning <code>EPERM</code> or killing the process on disallowed calls.</p>
+      <p><strong>Example:</strong> Sandbox a web server to only basic file and network calls.</p>
+
+      <h3 id="g-sema">Semaphore</h3>
+      <p><strong>Plain:</strong> A counter used to limit concurrency or signal availability.</p>
+      <p><strong>Formal:</strong> Provides P (wait/decrement) and V (signal/increment); supports bounded buffers and resource pools.</p>
+      <p><strong>Example:</strong> Limit a thread pool to 32 concurrent tasks with a semaphore.</p>
+
+      <h3 id="g-shm">Shared Memory</h3>
+      <p><strong>Plain:</strong> A region mapped into multiple processes to communicate quickly.</p>
+      <p><strong>Formal:</strong> Bypasses kernel copying; requires synchronization to avoid races.</p>
+      <p><strong>Example:</strong> A producer–consumer ring buffer in shared memory between processes.</p>
+
+      <h3 id="g-signal">Signal</h3>
+      <p><strong>Plain:</strong> An asynchronous notification to a process/thread.</p>
+      <p><strong>Formal:</strong> Delivers a small code that triggers default actions or a handler; only async-signal-safe functions are permitted in handlers.</p>
+      <p><strong>Example:</strong> <code>SIGTERM</code> asks a process to exit gracefully; <code>SIGKILL</code> cannot be caught.</p>
+
+      <h3 id="g-slab">Slab Allocator</h3>
+      <p><strong>Plain:</strong> Kernel allocator for fixed-size objects with caches.</p>
+      <p><strong>Formal:</strong> Pre-allocates contiguous chunks (slabs) divided into objects; improves locality and reduces fragmentation.</p>
+      <p><strong>Example:</strong> Kernel caches dentry and inode objects in slabs.</p>
+
+      <h3 id="g-suid">SUID/SGID</h3>
+      <p><strong>Plain:</strong> Bits that run a program with the file owner’s or group’s privileges.</p>
+      <p><strong>Formal:</strong> Elevates effective UID/GID for that execution; misconfiguration can enable privilege escalation.</p>
+      <p><strong>Example:</strong> <code>passwd</code> is SUID root to edit <code>/etc/shadow</code> safely.</p>
+
+      <h3 id="g-syscall">System Call</h3>
+      <p><strong>Plain:</strong> A controlled doorway from user code into the kernel.</p>
+      <p><strong>Formal:</strong> A trap instruction switches to kernel mode and dispatches to a handler identified by a syscall number, validating arguments.</p>
+      <p><strong>Example:</strong> <code>read</code>, <code>write</code>, <code>fork</code>, <code>mmap</code>, <code>ioctl</code>.</p>
+    </section>
+
+    <!-- T -->
+    <section class="section" id="g-t">
+      <h2>T</h2>
+
+      <h3 id="g-tcb">TCB (Thread Control Block)</h3>
+      <p><strong>Plain:</strong> The kernel’s record for a thread’s state.</p>
+      <p><strong>Formal:</strong> Holds registers, stack pointer, scheduling info, and accounting; referenced by a TID.</p>
+      <p><strong>Example:</strong> Context switches save and restore TCB fields.</p>
+
+      <h3 id="g-tlb">TLB (Translation Lookaside Buffer)</h3>
+      <p><strong>Plain:</strong> A tiny cache of recent page table translations.</p>
+      <p><strong>Formal:</strong> Avoids page table walks on hits; flushed or selectively invalidated on address space changes.</p>
+      <p><strong>Example:</strong> Switching processes can flush TLB entries, adding overhead.</p>
+
+      <h3 id="g-trap">Trap</h3>
+      <p><strong>Plain:</strong> A synchronous exception or system-call entry caused by the current instruction.</p>
+      <p><strong>Formal:</strong> Transfers control to the kernel to handle faults (e.g., page fault) or service syscalls; returns to the next instruction.</p>
+      <p><strong>Example:</strong> Dividing by zero triggers a trap.</p>
+
+      <h3 id="g-tsk">Thread</h3>
+      <p><strong>Plain:</strong> A sequence of execution within a process that shares the address space.</p>
+      <p><strong>Formal:</strong> Has its own stack and registers; scheduled by the kernel (or runtime) on CPUs; may be user or kernel threads.</p>
+      <p><strong>Example:</strong> A server uses multiple threads to serve concurrent requests.</p>
+
+      <h3 id="g-tsq">TSO (Total Store Order)</h3>
+      <p><strong>Plain:</strong> A memory model where loads may pass earlier stores to different addresses.</p>
+      <p><strong>Formal:</strong> x86-64’s model forbids some reorders but still requires fences/atomics for cross-thread order.</p>
+      <p><strong>Example:</strong> You still need acquire/release even on x86 when publishing shared state.</p>
+    </section>
+
+    <!-- U -->
+    <section class="section" id="g-u">
+      <h2>U</h2>
+
+      <h3 id="g-uid">UID/GID</h3>
+      <p><strong>Plain:</strong> Numeric IDs for users and groups used for permission checks.</p>
+      <p><strong>Formal:</strong> Processes carry real/effective/saved IDs; file access checks compare IDs against inode mode and ACLs.</p>
+      <p><strong>Example:</strong> A daemon runs as user <code>www-data</code> to limit its file access.</p>
+
+      <h3 id="g-userland">Userland</h3>
+      <p><strong>Plain:</strong> Everything outside the kernel: libraries, shells, and applications.</p>
+      <p><strong>Formal:</strong> Unprivileged code that uses system calls and APIs to access kernel services.</p>
+      <p><strong>Example:</strong> The C library, shells, and your apps live in userland.</p>
+    </section>
+
+    <!-- V -->
+    <section class="section" id="g-v">
+      <h2>V</h2>
+
+      <h3 id="g-virtmem">Virtual Memory</h3>
+      <p><strong>Plain:</strong> Each process gets its own private view of memory.</p>
+      <p><strong>Formal:</strong> The OS maps per-process virtual addresses to physical frames, enabling isolation, protection, and on-demand paging.</p>
+      <p><strong>Example:</strong> A crash in one process doesn’t read another process’s memory.</p>
+
+      <h3 id="g-vmexit">VM Exit</h3>
+      <p><strong>Plain:</strong> When a virtual CPU must stop and let the hypervisor handle something.</p>
+      <p><strong>Formal:</strong> A trap from guest to VMM on privileged operations or emulated device access; heavy if frequent.</p>
+      <p><strong>Example:</strong> Poorly paravirtualized I/O causes many VM exits and bad performance.</p>
+    </section>
+
+    <!-- W -->
+    <section class="section" id="g-w">
+      <h2>W</h2>
+
+      <h3 id="g-wal">Write-Ahead Logging (WAL)</h3>
+      <p><strong>Plain:</strong> Write your intent to a log before changing real data so you can replay or roll back safely.</p>
+      <p><strong>Formal:</strong> Ensures atomicity and durability by logging changes, forcing the log first, then applying updates; on recovery, redo/undo restores consistency.</p>
+      <p><strong>Example:</strong> Filesystems and databases both use WAL to survive crashes.</p>
+
+      <h3 id="g-workerset">Working Set</h3>
+      <p><strong>Plain:</strong> The set of pages a process touched recently and needs to run without faulting.</p>
+      <p><strong>Formal:</strong> Pages referenced within a sliding window; sizing it guides memory admission and eviction decisions.</p>
+      <p><strong>Example:</strong> If the working set grows beyond RAM, thrashing begins.</p>
+    </section>
+
+    <!-- X -->
+    <section class="section" id="g-x">
+      <h2>X</h2>
+
+      <h3 id="g-xfs">XFS</h3>
+      <p><strong>Plain:</strong> A high-performance, scalable Linux filesystem.</p>
+      <p><strong>Formal:</strong> Uses allocation groups for parallelism and supports large files/volumes with journaling.</p>
+      <p><strong>Example:</strong> Popular for servers with huge files and heavy parallel I/O.</p>
+    </section>
+
+    <!-- Y -->
+    <section class="section" id="g-y">
+      <h2>Y</h2>
+
+      <h3 id="g-yield">Yield</h3>
+      <p><strong>Plain:</strong> A hint that a thread is willing to let others run.</p>
+      <p><strong>Formal:</strong> A scheduler call that puts the current thread back on the ready queue without blocking.</p>
+      <p><strong>Example:</strong> In tight cooperative loops, <code>yield</code> prevents starvation of peers.</p>
+    </section>
+
+    <!-- Z -->
+    <section class="section" id="g-z">
+      <h2>Z</h2>
+
+      <h3 id="g-zero-copy">Zero-Copy I/O</h3>
+      <p><strong>Plain:</strong> Move data between devices and files without copying it through user buffers.</p>
+      <p><strong>Formal:</strong> Kernel-mediated pathways (e.g., <code>sendfile</code>, <code>splice</code>, DMA-driven I/O) that avoid extra memory copies and syscalls.</p>
+      <p><strong>Example:</strong> A web server uses <code>sendfile</code> to serve static files efficiently.</p>
     </section>
 
     <nav class="next-prev">
-      <a href="chapters/appendix.html" rel="prev">Previous: Appendix</a>
-      <span></span>
+      <a class="prev" href="chapters/appendix.html" rel="prev">← Prev: Appendix — Pitfalls, Review &amp; Progression</a>
     </nav>
 
+    <!-- CHECKLIST (maintainers) -->
     <!--
-    CHECKLIST
-    - [x] /styles/theme.css + /scripts/app.js linked (correct for /chapters/)
-    - [x] <base> present & correct
-    - [x] Canonical nav verbatim; active link correct
-    - [x] Pager: only prev (glossary is last)
-    - [x] Alphabetical terms; each includes plain, formal, pitfall, example
-    - [x] All links relative; no external deps
+    - [x] /styles/theme.css + /scripts/app.js linked; <base> correct; no inline nav JS
+    - [x] Canonical nav (Home / Appendix / Glossary only); glossary marked current
+    - [x] Pager: only prev→appendix
+    - [x] Alphabetical sections A→Z, each term with Plain → Formal → Example
+    - [x] ≥1,800 words of prose within <main>
+    - [x] Head/meta complete; no external images; no TODOs
     -->
-    </div>
   </main>
 
   <footer class="site-footer container">
-    <p class="muted">© 2025 Operating Systems Beginner Guide</p>
+    <small>© 2025 OS Study Book. Built with BookBuilder.</small>
   </footer>
 </body>
 </html>
