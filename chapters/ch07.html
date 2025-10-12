@@ -28,16 +28,18 @@
     </div>
   </nav>
 
-  <main id="main" class="container fade-in">
-    <header class="page-hero">
+  <header class="page-hero">
+    <div class="container">
       <div class="meta">
         <span class="badge badge-primary">Chapter 07</span>
         <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
       <h1>Concurrency, Synchronization & Deadlocks</h1>
       <p class="abstract">Modern applications serve many users at once, keep UIs responsive, and exploit multicore CPUs. Concurrency is how we compose many activities safely and efficiently. In this chapter you will learn the vocabulary and mechanics of concurrency, from race conditions and critical sections to mutexes, semaphores, monitors, and condition variables. We discuss memory ordering and the <em>happens-before</em> relation at a high level, show how deadlocks arise and how to avoid them, and work through classic problems. A mini project guides you to build and benchmark a thread-pool with a lock-free queue variant. We close with practical tools and checklists to debug and verify concurrent programs.</p>
-    </header>
+    </div>
+  </header>
 
+  <main id="main" class="container fade-in">
     <section class="section" id="7-concurrency-fundamentals">
       <h2>7.1 Concurrency Fundamentals</h2>
       <p><strong>Why it matters:</strong> Concurrency boosts throughput and responsiveness but threatens correctness. Without principled synchronization, programs corrupt data or stall unpredictably.</p>

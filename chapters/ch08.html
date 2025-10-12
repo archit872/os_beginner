@@ -28,16 +28,18 @@
     </div>
   </nav>
 
-  <main id="main" class="container fade-in">
-    <header class="page-hero">
+  <header class="page-hero">
+    <div class="container">
       <div class="meta">
         <span class="badge badge-primary">Chapter 08</span>
         <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
       <h1>Security, Protection & User Privileges</h1>
       <p class="abstract">Operating systems enforce the rules of the machine: who may run which program, touch which file, open which port, or control which device. This chapter equips you with the security mindset at the OS layer. We start with the core principles (authentication, authorization, encryption; least privilege and defense in depth), then compare access control models (DAC, MAC, RBAC, plus a nod to ABAC). We examine common vulnerability classes and how they become privilege escalations in practice. Finally, you’ll harden a Linux host with precise permissions and <code>sudo</code> policy—skills that transfer to any Unix-like system and illuminate Windows concepts like UAC and NTFS ACLs.</p>
-    </header>
+    </div>
+  </header>
 
+  <main id="main" class="container fade-in">
     <section class="section" id="8-security-principles">
       <h2>8.1 Security Principles</h2>
       <p><strong>Why it matters:</strong> Good defaults and habits prevent most incidents. The OS provides mechanisms; principles guide how you wield them.</p>

@@ -28,16 +28,18 @@
     </div>
   </nav>
 
-  <main id="main" class="container fade-in">
-    <header class="page-hero">
+  <header class="page-hero">
+    <div class="container">
       <div class="meta">
         <span class="badge badge-primary">Chapter 02</span>
         <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
       <h1>Computer Architecture Foundations</h1>
       <p class="abstract">This chapter connects OS concepts to the hardware they orchestrate. You will learn how CPUs fetch and execute instructions, why user and kernel modes exist, how interrupts and traps alter control flow, how system calls cross the protection boundary, and what happens from power-on through the boot loader until the kernel takes charge. We end with practical commands to explore your own machine’s architecture.</p>
-    </header>
+    </div>
+  </header>
 
+  <main id="main" class="container fade-in">
     <section class="section" id="2-hardware-overview">
       <h2>2.1 Hardware Overview</h2>
       <p><strong>Why it matters:</strong> The OS is a resource manager. To grasp its policies, you must know the resources: CPU cores and pipelines, caches and RAM, persistent storage, and buses that connect I/O devices.</p>

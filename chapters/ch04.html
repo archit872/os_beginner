@@ -28,16 +28,18 @@
     </div>
   </nav>
 
-  <main id="main" class="container fade-in">
-    <header class="page-hero">
+  <header class="page-hero">
+    <div class="container">
       <div class="meta">
         <span class="badge badge-primary">Chapter 04</span>
         <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
       <h1>Memory Management & Virtual Memory</h1>
       <p class="abstract">Memory is where running programs live. In this chapter you will learn how the operating system gives each process the illusion of a large, private address space while safely multiplexing finite physical RAM. We start with the memory hierarchy, define logical versus physical addressing, work through paging and segmentation, and then study virtual memory policies like demand paging and page replacement. You will use common tools to inspect memory, and you will build a small simulator that compares FIFO and LRU policies. Along the way we surface pitfalls (like over-allocating or misunderstanding RSS vs VSZ) and trade-offs (like huge pages and copy-on-write).</p>
-    </header>
+    </div>
+  </header>
 
+  <main id="main" class="container fade-in">
     <section class="section" id="4-memory-hierarchy-overview">
       <h2>4.1 Memory Hierarchy Overview</h2>
       <p><strong>Why it matters:</strong> Program performance is often limited not by arithmetic but by how quickly data arrives. Understanding the hierarchy clarifies why locality and paging policies matter.</p>

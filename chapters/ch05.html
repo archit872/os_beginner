@@ -28,16 +28,18 @@
     </div>
   </nav>
 
-  <main id="main" class="container fade-in">
-    <header class="page-hero">
+  <header class="page-hero">
+    <div class="container">
       <div class="meta">
         <span class="badge badge-primary">Chapter 05</span>
         <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
       <h1>File Systems & Storage Management</h1>
       <p class="abstract">Files outlive processes. In this chapter you will learn the core ideas behind naming, organizing, and persisting data. We start from the developer’s view—files and directories, permissions and paths—then peel back the layers to see on-disk structures, allocation strategies, journaling, and integrity checks. You will compare ext4, NTFS, XFS, and Btrfs at a practical level, and you will walk through safe, reversible Linux workflows for partitioning, formatting, mounting, inspecting, and repairing storage. By the end you will know how to reason about metadata, choose a filesystem for a workload, and avoid common data-loss footguns.</p>
-    </header>
+    </div>
+  </header>
 
+  <main id="main" class="container fade-in">
     <section class="section" id="5-file-concepts">
       <h2>5.1 File Concepts</h2>
       <p><strong>Why it matters:</strong> Files are the universal abstraction for persistent data. Getting their semantics right—especially ordering, durability, and permissions—prevents corruption and security incidents.</p>

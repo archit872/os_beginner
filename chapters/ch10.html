@@ -28,16 +28,18 @@
     </div>
   </nav>
 
-  <main id="main" class="container fade-in">
-    <header class="page-hero">
+  <header class="page-hero">
+    <div class="container">
       <div class="meta">
         <span class="badge badge-primary">Chapter 10</span>
         <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
       <h1>Pitfalls, Debugging & Next Steps</h1>
       <p class="abstract">Systems are unforgiving: a tiny race, a missing <code>fsync</code>, or a misread of <code>RSS</code> can undo weeks of effort. This chapter distills the most common mistakes beginner systems engineers make, shows a disciplined debugging workflow with the core tools, introduces performance profiling that separates CPU from I/O and lock contention, and lays out a practical roadmap to reach the intermediate level. The goal is pragmatic: fewer outages, faster root causes, and steady progress toward mastery.</p>
-    </header>
+    </div>
+  </header>
 
+  <main id="main" class="container fade-in">
     <section class="section" id="10-common-pitfalls">
       <h2>10.1 Common Pitfalls (and How to Avoid Them)</h2>
       <p><strong>Why it matters:</strong> Many incidents are repeats of old mistakes. Knowing the patterns lets you avoid them outright or recognize them quickly under pressure.</p>

@@ -28,16 +28,18 @@
     </div>
   </nav>
 
-  <main id="main" class="container fade-in">
-    <header class="page-hero">
+  <header class="page-hero">
+    <div class="container">
       <div class="meta">
         <span class="badge badge-primary">Chapter 03</span>
         <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
       <h1>Processes, Threads & Scheduling</h1>
       <p class="abstract">Programs are passive text; processes and threads are the living computations the kernel schedules on CPUs. This chapter defines these abstractions, explains their life cycles and data structures, and shows how schedulers decide what runs next. You will learn the goals and trade-offs of common algorithms—FCFS, SJF/SRTF, Priority, Round Robin, and Multilevel Feedback Queue—then see how context switches actually happen, what they cost, and how to observe them on your machine. We conclude with a small scheduler simulation you can extend.</p>
-    </header>
+    </div>
+  </header>
 
+  <main id="main" class="container fade-in">
     <section class="section" id="3-processes">
       <h2>3.1 Processes</h2>
       <p><strong>Why it matters:</strong> The process is the unit of protection and resource ownership. Understanding processes lets you reason about isolation, security boundaries, and how the OS accounts for CPU time and memory.</p>

@@ -28,16 +28,18 @@
     </div>
   </nav>
 
-  <main id="main" class="container fade-in">
-    <header class="page-hero">
+  <header class="page-hero">
+    <div class="container">
       <div class="meta">
         <span class="badge badge-primary">Chapter 06</span>
         <small class="muted">Beginner • Last updated: 10 Oct 2025</small>
       </div>
       <h1>I/O Systems & Device Management</h1>
       <p class="abstract">Input/Output is how software meets the physical world—disks store bits, NICs move packets, GPUs draw pixels, and USB bridges everything in between. This chapter explains how operating systems talk to devices: the roles of controllers, buses, drivers, interrupts, DMA engines, and I/O schedulers. You will learn when to poll, when to interrupt, and how buffering and caching trade memory for throughput. We finish with practical workflows using <code>iostat</code>, <code>vmstat</code>, <code>fio</code>, and tracing tools to diagnose slow disks, saturated NICs, and suspicious device latency spikes.</p>
-    </header>
+    </div>
+  </header>
 
+  <main id="main" class="container fade-in">
     <section class="section" id="6-io-hardware-basics">
       <h2>6.1 I/O Hardware Basics</h2>
       <p><strong>Why it matters:</strong> The OS can only be as fast and reliable as the devices it orchestrates. Understanding controllers, buses, and DMA is essential for interpreting symptoms and choosing correct tuning knobs.</p>
